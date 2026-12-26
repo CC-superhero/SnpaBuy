@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.snapbuy.repository.ProductRepository">
+    <select id="nextStart" resultType="java.time.LocalDateTime">
+        select min(sale_start_at) from products
+        where online = true and remaining_quantity > 0 and sale_start_at > #{now}
+    </select>
+    <select id="searchOnline" resultType="com.snapbuy.entity.Product">
+        select * from products where online = true
+        <choose>
+            <when test="filter.status == 'ON_SALE'">and remaining_quantity > 0 and sale_start_at &lt;= #{now}</when>
+            <when test="filter.status == 'SCHEDULED'">and remaining_quantity > 0 and sale_start_at > #{now}</when>
+            <when test="filter.status == 'SOLD_OUT'">and remaining_quantity &lt;= 0</when>
+            <when test="filter.status != ''">and 1 = 0</when>
+        </choose>
+        <if test="filter.name != ''">and locate(lower(#{filter.name}), lower(name)) > 0</if>
+        <if test="filter.minPrice != null">and price >= #{filter.minPrice}</if>
+        <if test="filter.maxPrice != null">and price &lt;= #{filter.maxPrice}</if>
+        <if test="filter.saleStartFrom != null">and sale_start_at >= #{filter.saleStartFrom}</if>
+        <if test="filter.saleStartTo != null">and sale_start_at &lt; #{filter.saleStartTo}</if>
+        order by sale_start_at, id
+    </select>
+</mapper>

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.snapbuy.repository.InventoryRepository">
+    <update id="backfillSources">
+        update inventory_items
+        set source_type = coalesce((
+            select case when o.buyer_id != inventory_items.owner_id then 'TRANSFER' else o.order_type end
+            from inventory_orders o where o.id = inventory_items.order_id
+        ), 'LEGACY')
+        where source_type is null
+    </update>
+    <select id="searchMarket" resultType="com.snapbuy.entity.InventoryItem">
+        select * from inventory_items
+        where status = 'LISTED' and online = true and quantity > 0 and owner_id != #{buyer}
+        <if test="filter.status != ''">and status = #{filter.status}</if>
+        <if test="filter.name != ''">and locate(lower(#{filter.name}), lower(product_name)) > 0</if>
+        <if test="filter.minPrice != null">and listing_price >= #{filter.minPrice}</if>
+        <if test="filter.maxPrice != null">and listing_price &lt;= #{filter.maxPrice}</if>
+        <if test="filter.saleStartFrom != null">and listed_at >= #{filter.saleStartFrom}</if>
+        <if test="filter.saleStartTo != null">and listed_at &lt; #{filter.saleStartTo}</if>
+        order by listed_at desc, id desc
+    </select>
+    <select id="searchWarehouse" resultType="com.snapbuy.dto.Views$WarehouseItem">
+        select i.id, i.owner_id, i.product_id, i.product_name, i.image_url,
+               i.purchase_price, i.listing_price, i.quantity, i.status, i.online,
+               i.created_at, i.listed_at, i.updated_at, s.nickname as seller_nickname, s.phone as seller_phone,
+               o.order_type, i.source_type
+        from inventory_items i
+        left join inventory_orders o on o.id = i.order_id
+        left join user_accounts s on s.id = o.seller_id and o.buyer_id = i.owner_id and s.deleted = false
+        where i.owner_id = #{owner} and i.status != 'REMOVED'
+        <if test="filter.name != ''">and locate(lower(#{filter.name}), lower(i.product_name)) &gt; 0</if>
+        <if test="filter.status != ''">and i.status = #{filter.status}</if>
+        <if test="filter.createdFrom != null">and i.created_at &gt;= #{filter.createdFrom}</if>
+        <if test="filter.createdTo != null">and i.created_at &lt;= #{filter.createdTo}</if>
+        order by i.created_at desc, i.id desc
+    </select>
+</mapper>

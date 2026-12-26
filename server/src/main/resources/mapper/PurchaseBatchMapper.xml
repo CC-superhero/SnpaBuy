@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.snapbuy.repository.PurchaseBatchMapper">
+    <select id="lockAccounts" resultType="com.snapbuy.entity.UserAccount">
+        select id, inviter_id, points, banned, deleted from user_accounts where id in
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        order by id for update
+    </select>
+    <select id="findReceipts" resultType="com.snapbuy.entity.PurchaseReceipt">
+        select * from purchase_receipts where (buyer_id, request_id) in
+        <foreach collection="keys" item="k" open="(" separator="," close=")">
+            (#{k.buyerId}, #{k.requestId})
+        </foreach>
+    </select>
+    <update id="updateBalances">
+        update user_accounts set points = points + #{delta} where id in
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </update>
+    <insert id="insertInventory" useGeneratedKeys="true" keyProperty="orders.inventoryId" keyColumn="id">
+        insert into inventory_items
+        (owner_id, order_id, source_type, product_id, product_name, image_url, purchase_price, quantity, status, online, created_at, updated_at)
+        values
+        <foreach collection="orders" item="o" separator=",">
+            (#{o.buyerId}, #{o.orderId}, 'FLASH_SALE', #{product.id}, #{product.name}, #{product.imageUrl}, #{product.price},
+             #{o.quantity}, 'OWNED', true, #{o.createdAt}, #{o.createdAt})
+        </foreach>
+    </insert>
+    <insert id="insertOrders">
+        insert into inventory_orders
+        (id, order_type, buyer_id, seller_id, inventory_id, product_id, product_name, image_url, quantity, amount,
+         points_discount, coupon_discount, simulated_paid, created_at)
+        values
+        <foreach collection="orders" item="o" separator=",">
+            (#{o.id}, #{o.orderType}, #{o.buyerId}, #{o.sellerId,jdbcType=BIGINT}, #{o.inventoryId}, #{o.productId},
+             #{o.productName}, #{o.imageUrl}, #{o.quantity}, #{o.amount}, #{o.pointsDiscount}, #{o.couponDiscount},
+             #{o.simulatedPaid}, #{o.createdAt})
+        </foreach>
+    </insert>
+    <insert id="insertReceipts">
+        insert into purchase_receipts
+        (buyer_id, request_id, product_id, inventory_id, paid_amount, points_to_use, coupon_id, created_at)
+        values
+        <foreach collection="orders" item="o" separator=",">
+            (#{o.buyerId}, #{o.requestId}, #{o.productId}, #{o.inventoryId},
+             #{o.paidAmount}, #{o.pointsToUse}, #{o.couponId,jdbcType=BIGINT}, #{o.createdAt})
+        </foreach>
+    </insert>
+    <insert id="insertNotices">
+        insert into notices (owner_id, title, content, read_flag, created_at) values
+        <foreach collection="notices" item="n" separator=",">
+            (#{n.ownerId}, #{n.title}, #{n.content}, false, #{n.createdAt})
+        </foreach>
+    </insert>
+    <insert id="insertLedger">
+        insert into points_ledger (owner_id, change_amount, change_type, memo, created_at) values
+        <foreach collection="entries" item="e" separator=",">
+            (#{e.ownerId}, #{e.changeAmount}, #{e.changeType}, #{e.memo}, #{e.createdAt})
+        </foreach>
+    </insert>
+</mapper>

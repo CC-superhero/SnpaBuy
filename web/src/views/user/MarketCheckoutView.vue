@@ -1,0 +1,122 @@
+<template>
+  <div>
+    <p class="eyebrow">COMMUNITY PURCHASE</p>
+    <h1 class="page-title">确认购买在售商品</h1>
+    <div class="profile-toolbar checkout-toolbar">
+      <ProButton tone="secondary" :disabled="submitting" @click="goBack">← 返回</ProButton>
+      <p class="page-subtitle">确认后商品将转入你的仓库，卖家会收到站内信，不会扣除真实款项。</p>
+    </div>
+    <ProLoading v-if="loading" />
+    <Feedback :message="error" :error="Boolean(error)" />
+    <section v-if="item && !done" class="checkout-layout market-checkout">
+      <div class="content-card checkout-product"><ProfileImage :src="item.imageUrl" :alt="item.productName" /><div><span class="pill pill-purple">用户上架</span><h2>{{ item.productName }}</h2><p>上架用户：{{ item.sellerNickname }} · 当前在售 {{ item.quantity }} 件</p><div class="checkout-price">¥{{ money(item.listingPrice) }}</div></div></div>
+      <div class="content-card">
+        <h2 class="listing-title">模拟购买确认</h2>
+        <p class="seller-recipient">收款对象：<strong>{{ item.sellerNickname }}</strong>（上架商品的用户）</p>
+        <p class="seller-note">付款对象为该商品的上架用户。当前仅展示模拟付款，不会扣除真实款项。</p>
+        <div class="quantity-stepper">
+          <ProButton tone="secondary" aria-label="减少数量" :disabled="submitting || count <= 1" @click="quantity = count - 1">−</ProButton>
+          <ProInput v-model="quantity" label="购买数量" type="number" min="1" step="1" :max="item.quantity" :disabled="submitting" />
+          <ProButton tone="secondary" aria-label="增加数量" :disabled="submitting || count >= item.quantity" @click="quantity = count + 1">＋</ProButton>
+        </div>
+        <Feedback :message="quantityError" error />
+        <div class="checkout-summary">
+          <div class="summary-row"><span>商品单价</span><strong>¥{{ money(item.listingPrice) }}</strong></div>
+          <div class="summary-row"><span>收款用户</span><strong>{{ item.sellerNickname }}</strong></div>
+          <div class="summary-row summary-total"><span>模拟付款给 {{ item.sellerNickname }}</span><strong>{{ quantityError ? '—' : '¥' + total }}</strong></div>
+        </div>
+        <ProButton wide :loading="submitting" :disabled="Boolean(quantityError)" @click="confirm">确认模拟购买</ProButton>
+      </div>
+    </section>
+    <section v-if="done" class="success-panel"><div class="success-mark">✓</div><p class="eyebrow">ITEM TRANSFERRED</p><h2>购买确认完成</h2><p class="page-subtitle">{{ item.quantity }} 件「{{ item.productName }}」已经进入你的已购买仓库，卖家已收到站内信通知。</p><RouterLink class="button button-primary" to="/user/warehouse">查看我的仓库 →</RouterLink></section>
+    <div v-if="!item && !loading" class="empty-state">该商品已售出或下架。 <RouterLink to="/user/market">返回闲置好物</RouterLink></div>
+  </div>
+</template>
+
+<script setup>
+import ProfileImage from '../../components/ProfileImage.vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useRouter, RouterLink } from 'vue-router'
+import { api } from '../../services/api'
+import ProInput from '../../components/ProInput.vue'
+import ProButton from '../../components/ProButton.vue'
+import ProLoading from '../../components/ProLoading.vue'
+import Feedback from '../../components/Feedback.vue'
+const inventoryId = history.state?.productId
+const item = ref(null)
+const loading = ref(true)
+const submitting = ref(false)
+const done = ref(false)
+const error = ref('')
+const router = useRouter()
+const quantity = ref(1)
+const count = computed(() => Number(quantity.value))
+const quantityError = computed(() => {
+  if (!Number.isInteger(count.value) || count.value < 1) return '购买数量必须是正整数'
+  if (count.value > item.value.quantity) return '超过当前库存，最多可购买 ' + item.value.quantity + ' 件'
+  return ''
+})
+const total = computed(() => money(Math.round(item.value.listingPrice * 100) * count.value / 100))
+let timer, version = 0
+function goBack() {
+  if (history.state?.back?.startsWith('/user/market')) router.back()
+  else router.replace('/user/market')
+}
+async function refreshStock() {
+  if (submitting.value || done.value) return
+  const requestVersion = ++version
+  try {
+    const current = await api('/market/detail', { id: inventoryId })
+    if (requestVersion !== version) return
+    if (current.id !== inventoryId) {
+      item.value = null
+      error.value = '商品信息不匹配，请返回列表重新选择。'
+      return
+    }
+    if (item.value && item.value.updatedAt !== current.updatedAt) error.value = '商品信息已更新，请重新核对数量和金额。'
+    item.value = current
+  } catch (e) {
+    if (requestVersion !== version) return
+    if (e.status === 400 || e.status === 404) item.value = null
+    error.value = e.message
+  } finally { if (requestVersion === version) loading.value = false }
+}
+function refreshVisible() { if (!document.hidden && item.value) refreshStock() }
+onMounted(() => {
+  if (!inventoryId) return router.replace('/user/market')
+  refreshStock()
+  timer = setInterval(refreshVisible, 5000)
+  document.addEventListener('visibilitychange', refreshVisible)
+})
+onUnmounted(() => {
+  version++
+  clearInterval(timer)
+  document.removeEventListener('visibilitychange', refreshVisible)
+})
+async function confirm() {
+  if (submitting.value || done.value || item.value?.id !== inventoryId || quantityError.value) return
+  version++
+  submitting.value = true
+  error.value = ''
+  try {
+    item.value = await api('/market/buy', { id: inventoryId, data: { expectedUpdatedAt: item.value.updatedAt, quantity: count.value } })
+    done.value = true
+    window.dispatchEvent(new CustomEvent('snapbuy:immediate-notice', { detail: { title: '购买完成', content: `${item.value.quantity} 件「${item.value.productName}」已进入你的已购买仓库。` } }))
+    clearInterval(timer)
+  } catch (e) { error.value = e.message }
+  finally { submitting.value = false }
+  if (!done.value) await refreshStock()
+}
+function money(value) { return Number(value || 0).toFixed(2) }
+</script>
+
+<style scoped>
+.listing-title { margin: 0; font-size: 19px; }
+.seller-recipient { margin: 16px 0 4px; color: var(--ink); font-size: 14px; }
+.seller-recipient strong { color: var(--accent-dark); }
+.seller-note { margin: 0 0 12px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.success-panel { max-width: 600px; margin: 28px auto; padding: 26px; border: 1px solid var(--line); border-radius: 22px; background: #fff; text-align: center; }
+.success-mark { width: 48px; height: 48px; display: grid; place-items: center; margin: 0 auto 13px; border-radius: 50%; color: #fff; background: var(--green); font-size: 23px; }
+.success-panel h2 { margin: 0 0 9px; font-size: 21px; }
+.success-panel .button { margin-top: 18px; }
+</style>

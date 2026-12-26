@@ -1,0 +1,18 @@
+.idea/
+*.iml
+*.log
+.env
+.env.*
+!.env.example
+/run-*/
+*.mv.db
+*.trace.db
+*.lock.db
+server/target/
+server/uploads/
+web/node_modules/
+web/dist/
+
+# Local deployment notes and raw QA artifacts
+/docs/deployment-20261222.md
+/docs/QA-*/evidence/
