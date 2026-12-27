@@ -102,6 +102,31 @@ class PurchaseFlowTests {
     }
 
     @Test
+    void dashboardTotalsSimulatedPaidAcrossFlashSalesAndMarketplaceOrders() {
+        long suffix = Math.floorMod(System.nanoTime(), 89_999_998L) + 10_000_000L;
+        Long adminId = users.findByPhone("13800000000").orElseThrow().getId();
+        authenticate(adminId);
+        BigDecimal before = dashboardService.dashboard().consumptionTotal();
+
+        UserAccount seller = register("139" + suffix, "SNAPADMIN");
+        UserAccount buyer = register("139" + (suffix + 1), "SNAPADMIN");
+        Product product = product("Dashboard spending total", 100, 1);
+        authenticate(seller.getId());
+        Long inventoryId = purchaseService.purchase(product.getId(),
+                new Requests.Purchase("dashboard-spend-flash", BigDecimal.ZERO, null)).inventoryId();
+        var listing = warehouseService.listInventory(inventoryId,
+                new Requests.Listing(new BigDecimal("120.00"), "POINTS"));
+
+        authenticate(buyer.getId());
+        var quote = marketService.marketItem(listing.id());
+        marketService.buyListing(listing.id(), quote.updatedAt(), BigDecimal.ONE);
+
+        authenticate(adminId);
+        assertThat(dashboardService.dashboard().consumptionTotal())
+                .isEqualByComparingTo(before.add(new BigDecimal("220.00")));
+    }
+
+    @Test
     void purchaseUsesDiscountsAndRequestRetryDoesNotDuplicateInventory() {
         UserAccount buyer = register("13941111111", "SNAPADMIN");
         buyer.setPoints(new BigDecimal("50")); users.save(buyer);

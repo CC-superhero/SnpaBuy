@@ -50,6 +50,6 @@ public final class Views {
     public record SettingsView(BigDecimal purchasePointsPerYuan, BigDecimal invitePointsPerYuan,
                                BigDecimal couponAmount) { }
     public record Dashboard(long users, long bannedUsers, long products, long onSaleProducts,
-                            long inventoryItems, BigDecimal pointsIssued) { }
+                            long inventoryItems, BigDecimal pointsIssued, BigDecimal consumptionTotal) { }
     public record OperationView(Long id, Long targetId, String operatorName, String action, String detail, LocalDateTime createdAt) { }
 }

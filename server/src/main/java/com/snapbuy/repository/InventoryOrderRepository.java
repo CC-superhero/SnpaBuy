@@ -3,6 +3,7 @@ package com.snapbuy.repository;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.snapbuy.entity.InventoryOrder;
 import org.apache.ibatis.annotations.Mapper;
+import java.math.BigDecimal;
 import java.util.List;
 
 @Mapper
@@ -20,5 +21,11 @@ public interface InventoryOrderRepository extends EntityRepository<InventoryOrde
     }
     default List<InventoryOrder> findAllByCreatedAtDesc() {
         return selectList(Wrappers.<InventoryOrder>lambdaQuery().orderByDesc(InventoryOrder::getCreatedAt, InventoryOrder::getId));
+    }
+
+    default BigDecimal sumSimulatedPaid() {
+        List<Object> totals = selectObjs(Wrappers.<InventoryOrder>query().select("COALESCE(SUM(simulated_paid), 0)"));
+        if (totals.isEmpty() || totals.get(0) == null) return BigDecimal.ZERO;
+        return totals.get(0) instanceof BigDecimal amount ? amount : new BigDecimal(totals.get(0).toString());
     }
 }

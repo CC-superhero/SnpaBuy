@@ -4,6 +4,7 @@ import com.snapbuy.dto.Views;
 import com.snapbuy.entity.Product;
 import com.snapbuy.entity.UserAccount;
 import com.snapbuy.repository.InventoryRepository;
+import com.snapbuy.repository.InventoryOrderRepository;
 import com.snapbuy.repository.ProductRepository;
 import com.snapbuy.repository.UserAccountRepository;
 import com.snapbuy.service.CurrentUserService;
@@ -19,13 +20,15 @@ public class DashboardServiceImpl implements DashboardService {
     private final UserAccountRepository users;
     private final InventoryRepository inventory;
     private final ProductRepository products;
+    private final InventoryOrderRepository orders;
 
     public DashboardServiceImpl(CurrentUserService current, UserAccountRepository users,
-                                InventoryRepository inventory, ProductRepository products) {
+                                InventoryRepository inventory, ProductRepository products, InventoryOrderRepository orders) {
         this.current = current;
         this.users = users;
         this.inventory = inventory;
         this.products = products;
+        this.orders = orders;
     }
 
     @Override
@@ -36,6 +39,6 @@ public class DashboardServiceImpl implements DashboardService {
         BigDecimal points = people.stream().map(UserAccount::getPoints).reduce(BigDecimal.ZERO, BigDecimal::add);
         long live = goods.stream().filter(p -> p.isOnline() && p.getRemainingQuantity() > 0 && !p.getSaleStartAt().isAfter(LocalDateTime.now())).count();
         return new Views.Dashboard(people.size(), people.stream().filter(UserAccount::isBanned).count(), goods.size(), live,
-                inventory.countByStatusNot("REMOVED"), points);
+                inventory.countByStatusNot("REMOVED"), points, orders.sumSimulatedPaid());
     }
 }
