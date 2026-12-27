@@ -12,14 +12,13 @@
       <ProInput v-for="bound in bounds" :key="bound.key" v-model="draft[bound.key]"
         class="date-range" :label="bound.label" type="date" placeholder="请选择时间" />
       <div class="storefront-filter-actions">
-        <ProButton type="submit" :loading="loading">查询</ProButton>
+        <ProButton type="submit" :disabled="loading">查询</ProButton>
         <ProButton tone="secondary" @click="resetDraft">重置</ProButton>
       </div>
     </ProForm>
     <Feedback :message="error" :error="Boolean(error)" />
     <div class="storefront-results">
-      <ProLoading v-if="loading && !products.length" class="storefront-loading">商品加载中…</ProLoading>
-      <div v-else-if="products.length" class="product-grid">
+      <div v-if="loading || products.length" class="product-grid" :aria-busy="loading">
         <SpotlightCard v-for="product in products" :key="product.id" as="article" class="product-card">
           <div class="product-image" :class="{ 'market-product-image': market }">
             <ProfileImage :src="product.imageUrl" :alt="product.name" loading="lazy" decoding="async" />
@@ -75,7 +74,6 @@ import Feedback from '../../components/Feedback.vue'
 import ProButton from '../../components/ProButton.vue'
 import ProForm from '../../components/ProForm.vue'
 import ProInput from '../../components/ProInput.vue'
-import ProLoading from '../../components/ProLoading.vue'
 import ProModal from '../../components/ProModal.vue'
 import ProSelect from '../../components/ProSelect.vue'
 import SpotlightCard from '../../components/SpotlightCard.vue'
@@ -90,7 +88,7 @@ const statuses = [{ value: '', label: '全部状态' }, ...(market
 const defaults = { name: '', status: '', minPrice: '', maxPrice: '', from: '', to: '' }
 let applied = history.state?.filters || {}
 const draft = reactive({ ...defaults, ...applied })
-const products = ref([]), detail = ref(null), loading = ref(false), error = ref('')
+const products = ref([]), detail = ref(null), loading = ref(true), error = ref('')
 const page = ref(history.state?.catalogPage || 1)
 const totalPages = ref(1), totalElements = ref(0)
 let request = 0, refreshTimer, nextStart

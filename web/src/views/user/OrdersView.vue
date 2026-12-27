@@ -2,8 +2,7 @@
   <section class="storefront-section">
     <header class="page-heading"><div><p class="eyebrow">ACCOUNT</p><h1>我的订单</h1><p>查看抢购订单和闲置商品交易记录。</p></div></header>
     <Feedback :message="error" :error="Boolean(error)" />
-    <ProLoading v-if="loading" />
-    <DataList v-else-if="!error" :columns="columns" :items="items" :paginate="false" empty="暂时没有订单记录。">
+    <DataList :columns="columns" :items="items" :loading="loading" :paginate="false" :empty="error ? '' : '暂时没有订单记录。'">
       <template #imageUrl="{ item }"><ProfileImage class="data-list-image" :src="item.imageUrl" :alt="item.productName" /></template>
       <template #orderType="{ item }"><span class="pill">{{ typeName(item.orderType) }}</span></template>
       <template #amount="{ item }">¥{{ money(item.amount) }}</template>
@@ -31,12 +30,11 @@ import { onMounted, ref } from 'vue'
 import { api } from '../../services/api'
 import DataList from '../../components/DataList.vue'
 import Feedback from '../../components/Feedback.vue'
-import ProLoading from '../../components/ProLoading.vue'
 import ProButton from '../../components/ProButton.vue'
 import ProModal from '../../components/ProModal.vue'
 import ProfileImage from '../../components/ProfileImage.vue'
 
-const items = ref([]), detail = ref(null), loading = ref(false), error = ref('')
+const items = ref([]), detail = ref(null), loading = ref(true), error = ref('')
 const columns = [
   { key: 'orderType', label: '订单类型' },
   { key: 'id', label: '订单编号', minWidth: 160 },

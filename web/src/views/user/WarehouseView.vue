@@ -5,11 +5,10 @@
       <ProSelect v-model="draft.status" label="商品状态" :options="statusOptions" />
       <ProInput v-model="draft.from" class="date-range" label="入库时间从" type="date" placeholder="请选择时间" />
       <ProInput v-model="draft.to" class="date-range" label="入库时间至" type="date" placeholder="请选择时间" />
-      <div class="storefront-filter-actions"><ProButton type="submit" :loading="loading">查询</ProButton><ProButton tone="secondary" @click="reset">重置</ProButton></div>
+      <div class="storefront-filter-actions"><ProButton type="submit" :disabled="loading">查询</ProButton><ProButton tone="secondary" @click="reset">重置</ProButton></div>
     </ProForm>
     <Feedback :message="error" :error="Boolean(error)" />
-    <ProLoading v-if="loading && !items.length" />
-    <DataList v-else-if="items.length" label="我的仓库" :columns="columns" :items="items" :loading="loading" :paginate="false" :action-width="184" empty="没有符合条件的库存。">
+    <DataList label="我的仓库" :columns="columns" :items="items" :loading="loading" :paginate="false" :action-width="184" :empty="error ? '' : '没有符合条件的库存。'">
       <template #imageUrl="{ item }"><ProButton tone="plain" class="table-detail-link" @click="detail = item"><ProfileImage class="data-list-image" :src="item.imageUrl" :alt="item.productName" /></ProButton></template>
       <template #productName="{ item }"><ProButton tone="plain" class="table-detail-link" @click="detail = item">{{ item.productName }}</ProButton></template>
       <template #actions="{ item }">
@@ -18,7 +17,6 @@
         <ProButton v-else-if="item.status === 'LISTED'" tone="outline" @click="unlist(item)">下架</ProButton>
       </template>
     </DataList>
-    <div v-else-if="!error" class="empty-state">没有符合条件的库存。</div>
     <div v-if="totalElements" class="storefront-pagination"><span>共 {{ totalElements }} 件库存</span><div><ProButton tone="secondary" :disabled="loading || page === 1" @click="changePage(page - 1)">上一页</ProButton><span>{{ page }} / {{ totalPages }}</span><ProButton tone="secondary" :disabled="loading || page === totalPages" @click="changePage(page + 1)">下一页</ProButton></div></div>
 
     <ProModal :open="Boolean(detail)" title="商品详细信息" @close="detail = null">
@@ -50,7 +48,6 @@ import Feedback from '../../components/Feedback.vue'
 import ProButton from '../../components/ProButton.vue'
 import ProForm from '../../components/ProForm.vue'
 import ProInput from '../../components/ProInput.vue'
-import ProLoading from '../../components/ProLoading.vue'
 import ProModal from '../../components/ProModal.vue'
 import ProSelect from '../../components/ProSelect.vue'
 import DataList from '../../components/DataList.vue'
@@ -58,7 +55,7 @@ import DataList from '../../components/DataList.vue'
 const defaults = { name: '', status: '', from: '', to: '' }
 const draft = reactive({ ...defaults }), applied = reactive({ ...defaults })
 const statusOptions = [{ value: '', label: '全部状态' }, { value: 'OWNED', label: '在库' }, { value: 'LISTED', label: '闲置在售' }]
-const items = ref([]), detail = ref(null), loading = ref(false), error = ref('')
+const items = ref([]), detail = ref(null), loading = ref(true), error = ref('')
 const page = ref(1), totalPages = ref(1), totalElements = ref(0)
 const listingItem = ref(null), listingPrice = ref(''), listingQuantity = ref(1), rewardType = ref('POINTS')
 const saving = ref(false), listingError = ref('')

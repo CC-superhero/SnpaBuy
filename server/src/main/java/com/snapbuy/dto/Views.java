@@ -2,6 +2,7 @@ package com.snapbuy.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -51,5 +52,10 @@ public final class Views {
                                BigDecimal couponAmount) { }
     public record Dashboard(long users, long bannedUsers, long products, long onSaleProducts,
                             long inventoryItems, BigDecimal pointsIssued, BigDecimal consumptionTotal) { }
+    public record DashboardDay(LocalDate day, BigDecimal spending, long soldQuantity) { }
+    public record UserSpending(Long userId, String nickname, String phone, BigDecimal totalPaid) { }
+    public record UserComposition(long totalUsers, long activeUsers, long bannedUsers) { }
+    public record DashboardAnalytics(List<DashboardDay> lastSevenDays, List<UserSpending> spendingRanking,
+                                     UserComposition userComposition) { }
     public record OperationView(Long id, Long targetId, String operatorName, String action, String detail, LocalDateTime createdAt) { }
 }

@@ -6,26 +6,25 @@
       <ProButton tone="secondary" :disabled="submitting" @click="goBack">← 返回</ProButton>
       <p class="page-subtitle">确认后商品将转入你的仓库，卖家会收到站内信，不会扣除真实款项。</p>
     </div>
-    <ProLoading v-if="loading" />
     <Feedback :message="error" :error="Boolean(error)" />
-    <section v-if="item && !done" class="checkout-layout market-checkout">
-      <div class="content-card checkout-product"><ProfileImage :src="item.imageUrl" :alt="item.productName" /><div><span class="pill pill-purple">用户上架</span><h2>{{ item.productName }}</h2><p>上架用户：{{ item.sellerNickname }} · 当前在售 {{ item.quantity }} 件</p><div class="checkout-price">¥{{ money(item.listingPrice) }}</div></div></div>
+    <section v-if="(loading || item) && !done" class="checkout-layout market-checkout" :aria-busy="loading">
+      <div class="content-card checkout-product"><ProfileImage v-if="item" :src="item.imageUrl" :alt="item.productName" /><div v-if="item"><span class="pill pill-purple">用户上架</span><h2>{{ item.productName }}</h2><p>上架用户：{{ item.sellerNickname }} · 当前在售 {{ item.quantity }} 件</p><div class="checkout-price">¥{{ money(item.listingPrice) }}</div></div></div>
       <div class="content-card">
         <h2 class="listing-title">模拟购买确认</h2>
-        <p class="seller-recipient">收款对象：<strong>{{ item.sellerNickname }}</strong>（上架商品的用户）</p>
+        <p class="seller-recipient">收款对象：<strong>{{ item?.sellerNickname ?? '—' }}</strong>（上架商品的用户）</p>
         <p class="seller-note">付款对象为该商品的上架用户。当前仅展示模拟付款，不会扣除真实款项。</p>
         <div class="quantity-stepper">
-          <ProButton tone="secondary" aria-label="减少数量" :disabled="submitting || count <= 1" @click="quantity = count - 1">−</ProButton>
-          <ProInput v-model="quantity" label="购买数量" type="number" min="1" step="1" :max="item.quantity" :disabled="submitting" />
-          <ProButton tone="secondary" aria-label="增加数量" :disabled="submitting || count >= item.quantity" @click="quantity = count + 1">＋</ProButton>
+          <ProButton tone="secondary" aria-label="减少数量" :disabled="loading || submitting || count <= 1" @click="quantity = count - 1">−</ProButton>
+          <ProInput v-model="quantity" label="购买数量" type="number" min="1" step="1" :max="item?.quantity" :disabled="loading || submitting" />
+          <ProButton tone="secondary" aria-label="增加数量" :disabled="loading || submitting || count >= item?.quantity" @click="quantity = count + 1">＋</ProButton>
         </div>
-        <Feedback :message="quantityError" error />
-        <div class="checkout-summary">
+        <Feedback v-if="item" :message="quantityError" error />
+        <div v-if="item" class="checkout-summary">
           <div class="summary-row"><span>商品单价</span><strong>¥{{ money(item.listingPrice) }}</strong></div>
           <div class="summary-row"><span>收款用户</span><strong>{{ item.sellerNickname }}</strong></div>
           <div class="summary-row summary-total"><span>模拟付款给 {{ item.sellerNickname }}</span><strong>{{ quantityError ? '—' : '¥' + total }}</strong></div>
         </div>
-        <ProButton wide :loading="submitting" :disabled="Boolean(quantityError)" @click="confirm">确认模拟购买</ProButton>
+        <ProButton wide :loading="submitting" :disabled="!item || Boolean(quantityError)" @click="confirm">确认模拟购买</ProButton>
       </div>
     </section>
     <section v-if="done" class="success-panel"><div class="success-mark">✓</div><p class="eyebrow">ITEM TRANSFERRED</p><h2>购买确认完成</h2><p class="page-subtitle">{{ item.quantity }} 件「{{ item.productName }}」已经进入你的已购买仓库，卖家已收到站内信通知。</p><RouterLink class="button button-primary" to="/user/warehouse">查看我的仓库 →</RouterLink></section>
@@ -40,7 +39,6 @@ import { useRouter, RouterLink } from 'vue-router'
 import { api } from '../../services/api'
 import ProInput from '../../components/ProInput.vue'
 import ProButton from '../../components/ProButton.vue'
-import ProLoading from '../../components/ProLoading.vue'
 import Feedback from '../../components/Feedback.vue'
 const inventoryId = history.state?.productId
 const item = ref(null)

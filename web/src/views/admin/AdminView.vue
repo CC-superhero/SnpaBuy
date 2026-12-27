@@ -32,7 +32,7 @@
 
       <ProModal :open="productDetailOpen" title="商品详细信息" compact @close="closeProductDetail">
         <div v-if="productDetail" class="admin-product-detail">
-          <ProfileImage :src="productDetail.imageUrl" :alt="productDetail.name" />
+          <ProfileImage :src="productDetail.imageUrl" :alt="productDetail.name" fit="contain" />
           <div class="admin-product-detail-grid">
             <span>商品 ID：{{ productDetail.id }}</span><span>商品名称：{{ productDetail.name }}</span><span>价格：¥{{ money(productDetail.price) }}</span>
             <span>总数量：{{ productDetail.totalQuantity }}</span><span>剩余库存：{{ productDetail.remainingQuantity }}</span><span>状态：{{ productStatus(productDetail) }}</span>
@@ -84,36 +84,29 @@
       </ProModal>
 
       <template v-if="activeTab === 'overview'">
-        <ProLoading v-if="loading" />
-        <template v-else-if="dashboard">
-          <div class="admin-metrics">
-            <SpotlightCard class="admin-metric">
-              <span class="admin-metric-icon admin-metric-icon--users" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.8 20v-1.5a6.2 6.2 0 0 1 12.4 0V20zM16 5a3.5 3.5 0 0 1 0 6.8M18 14a4.7 4.7 0 0 1 3.2 4.5V20h-3"/></svg></span>
-              <span>注册用户</span><strong>{{ dashboard.users }}</strong><small>封禁 {{ dashboard.bannedUsers }} 人</small>
-            </SpotlightCard>
-            <SpotlightCard class="admin-metric">
-              <span class="admin-metric-icon admin-metric-icon--sale" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m13.2 2.5-9 11h7l-.4 8 9-11h-7z"/></svg></span>
-              <span>正在开抢</span><strong>{{ dashboard.onSaleProducts }}</strong><small>商品共 {{ dashboard.products }} 款</small>
-            </SpotlightCard>
-            <SpotlightCard class="admin-metric">
-              <span class="admin-metric-icon admin-metric-icon--inventory" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 2.8 8.5 4.6v9.2L12 21.2l-8.5-4.6V7.4zM3.8 7.7 12 12l8.2-4.3M12 12v9"/></svg></span>
-              <span>库存记录</span><strong>{{ dashboard.inventoryItems }}</strong><small>用户仓库</small>
-            </SpotlightCard>
-            <SpotlightCard class="admin-metric">
-              <span class="admin-metric-icon admin-metric-icon--points" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.7 8.6c-.7-.7-1.8-1.1-3.1-1.1-1.8 0-3 1-3 2.3 0 3.4 6.7 1.1 6.7 4.5 0 1.3-1.2 2.3-3.2 2.3-1.4 0-2.7-.5-3.6-1.4M12.5 5.8v1.7m0 9.2v1.6"/></svg></span>
-              <span>积分总余额</span><strong>{{ Number(dashboard.pointsIssued).toLocaleString() }}</strong><small>所有账户合计</small>
-            </SpotlightCard>
-            <SpotlightCard class="admin-metric">
-              <span class="admin-metric-icon admin-metric-icon--spending" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 9h18m-13 5h4m-4 2h2"/></svg></span>
-              <span>系统消费总额</span><strong>¥{{ money(dashboard.consumptionTotal) }}</strong><small>累计模拟实付</small>
-            </SpotlightCard>
-          </div>
-          <div class="heat-panels">
-            <ActivityHeatmap :times="logs.map(log => log.createdAt)" />
-            <ActivityHeatmap schedule :times="products.filter(p => p.online).map(p => p.saleStartAt)" />
-          </div>
-        </template>
-        <div class="overview-buttons"><ProButton tone="secondary" :loading="loading" @click="refresh()">刷新数据</ProButton></div>
+        <div class="admin-metrics" :aria-busy="loading">
+          <SpotlightCard class="admin-metric">
+            <span class="admin-metric-icon admin-metric-icon--users" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.8 20v-1.5a6.2 6.2 0 0 1 12.4 0V20zM16 5a3.5 3.5 0 0 1 0 6.8M18 14a4.7 4.7 0 0 1 3.2 4.5V20h-3"/></svg></span>
+            <span>注册用户</span><strong>{{ dashboard?.users ?? '—' }}</strong><small>封禁 {{ dashboard?.bannedUsers ?? '—' }} 人</small>
+          </SpotlightCard>
+          <SpotlightCard class="admin-metric">
+            <span class="admin-metric-icon admin-metric-icon--sale" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m13.2 2.5-9 11h7l-.4 8 9-11h-7z"/></svg></span>
+            <span>正在开抢</span><strong>{{ dashboard?.onSaleProducts ?? '—' }}</strong><small>商品共 {{ dashboard?.products ?? '—' }} 款</small>
+          </SpotlightCard>
+          <SpotlightCard class="admin-metric">
+            <span class="admin-metric-icon admin-metric-icon--inventory" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 2.8 8.5 4.6v9.2L12 21.2l-8.5-4.6V7.4zM3.8 7.7 12 12l8.2-4.3M12 12v9"/></svg></span>
+            <span>库存记录</span><strong>{{ dashboard?.inventoryItems ?? '—' }}</strong><small>用户仓库</small>
+          </SpotlightCard>
+          <SpotlightCard class="admin-metric">
+            <span class="admin-metric-icon admin-metric-icon--points" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.7 8.6c-.7-.7-1.8-1.1-3.1-1.1-1.8 0-3 1-3 2.3 0 3.4 6.7 1.1 6.7 4.5 0 1.3-1.2 2.3-3.2 2.3-1.4 0-2.7-.5-3.6-1.4M12.5 5.8v1.7m0 9.2v1.6"/></svg></span>
+            <span>积分总余额</span><strong>{{ dashboard ? Number(dashboard.pointsIssued).toLocaleString() : '—' }}</strong><small>所有账户合计</small>
+          </SpotlightCard>
+          <SpotlightCard class="admin-metric">
+            <span class="admin-metric-icon admin-metric-icon--spending" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 9h18m-13 5h4m-4 2h2"/></svg></span>
+            <span>系统消费总额</span><strong>¥{{ dashboard ? money(dashboard.consumptionTotal) : '—' }}</strong><small>累计模拟实付</small>
+          </SpotlightCard>
+        </div>
+        <DashboardAnalytics :analytics="analytics" />
       </template>
 
       <section v-else-if="activeTab === 'products'" class="admin-panel">
@@ -126,7 +119,7 @@
           <ProSelect v-model="productDraft.status" label="商品状态" :options="productStatusOptions" />
           <ProSelect v-model="productDraft.shelf" label="上下架" :options="productShelfOptions" />
           <div class="admin-toolbar-actions">
-            <ProButton :loading="loading" @click="refresh(productDraft)">查询</ProButton>
+            <ProButton :disabled="loading" @click="refresh(productDraft)">查询</ProButton>
             <ProButton tone="secondary" @click="Object.assign(productDraft, defaultProduct)">重置</ProButton>
           </div>
         </div>
@@ -147,7 +140,7 @@
       <section v-else-if="activeTab === 'orders'" class="admin-panel">
         <div class="admin-panel-head">
           <div><h2>全部订单</h2><p>按下单时间倒序显示所有用户的抢购与闲置交易订单</p></div>
-          <ProButton tone="secondary" :loading="loading" @click="refresh()">刷新</ProButton>
+          <ProButton tone="secondary" :disabled="loading" @click="refresh()">刷新</ProButton>
         </div>
         <div class="admin-panel-toolbar">
           <ProInput v-model="orderDraft.orderId" label="订单编号" placeholder="输入订单编号" />
@@ -155,13 +148,11 @@
           <ProInput v-model="orderDraft.productName" label="商品名称" placeholder="输入商品名称" />
           <ProInput v-model="orderDraft.sellerNickname" label="卖家昵称" placeholder="输入卖家昵称" />
           <div class="admin-toolbar-actions">
-            <ProButton :loading="loading" @click="refresh(orderDraft)">查询</ProButton>
+            <ProButton :disabled="loading" @click="refresh(orderDraft)">查询</ProButton>
             <ProButton tone="secondary" :disabled="loading" @click="resetOrderFilter">重置</ProButton>
           </div>
         </div>
-        <ProLoading v-if="loading && !orders.length" />
-        <Feedback v-else-if="error" :message="error" error />
-        <DataList v-else label="全部订单" :columns="orderColumns" :items="orders" :loading="loading" empty="暂无订单记录">
+        <DataList label="全部订单" :columns="orderColumns" :items="orders" :loading="loading" :empty="error ? '' : '暂无订单记录'">
           <template #orderType="{ item }"><span class="table-tag">{{ orderTypeName(item.orderType) }}</span></template>
           <template #amount="{ item }"><span>¥{{ money(item.amount) }}</span></template>
           <template #pointsDiscount="{ item }"><span>¥{{ money(item.pointsDiscount) }}</span></template>
@@ -196,7 +187,7 @@
         <div class="admin-panel-head">
           <div><h2>{{ activeTab === 'logs' ? '管理操作记录' : '最近操作' }}</h2><p>显示最近 {{ activeTab === 'logs' ? 100 : 5 }} 条管理操作</p></div>
           <ProButton v-if="activeTab === 'overview'" tone="secondary" @click="switchTab('logs')">查看全部</ProButton>
-          <ProButton v-else tone="secondary" :loading="loading" @click="refresh()">刷新</ProButton>
+          <ProButton v-else tone="secondary" :disabled="loading" @click="refresh()">刷新</ProButton>
         </div>
         <DataList label="操作记录" :columns="logColumns" :items="activeTab === 'logs' ? logs : logs.slice(0, 5)"
           :loading="loading" :paginate="activeTab === 'logs'" empty="暂无操作记录">
@@ -214,7 +205,7 @@
       </ProModal>
       <ProModal :open="Boolean(orderDetail)" title="订单详情" compact @close="orderDetail = null">
         <div v-if="orderDetail" class="log-detail">
-          <ProfileImage class="admin-order-detail-image" :src="orderDetail.imageUrl" :alt="orderDetail.productName" />
+          <ProfileImage class="admin-order-detail-image" :src="orderDetail.imageUrl" :alt="orderDetail.productName" fit="contain" />
           <strong>订单 #{{ orderDetail.id }} · {{ orderTypeName(orderDetail.orderType) }}</strong>
           <p>商品：{{ orderDetail.productName }}　数量：{{ orderDetail.quantity }}</p>
           <p>买家：{{ orderDetail.buyerNickname }}（手机号：{{ orderDetail.buyerPhone }}）</p>
@@ -248,8 +239,7 @@ import ProModal from '../../components/ProModal.vue'
 import ProSelect from '../../components/ProSelect.vue'
 import Feedback from '../../components/Feedback.vue'
 import DataList from '../../components/DataList.vue'
-import ProLoading from '../../components/ProLoading.vue'
-import ActivityHeatmap from './ActivityHeatmap.vue'
+import DashboardAnalytics from './DashboardAnalytics.vue'
 import UserList from './UserList.vue'
 import SpotlightCard from '../../components/SpotlightCard.vue'
 import AdminAction from './AdminAction.vue'
@@ -258,7 +248,7 @@ const tabs = [{ key: 'overview', label: '运营概览', icon: '◫' }, { key: 'p
 const router = useRouter()
 const activeTab = ref(['overview', 'products', 'users', 'orders', 'settings', 'logs'].includes(new URLSearchParams(location.search).get('tab')) ? new URLSearchParams(location.search).get('tab') : 'overview')
 const activeLabel = computed(() => tabs.find(tab => tab.key === activeTab.value)?.label || '运营概览')
-const dashboard = ref(null), products = ref([]), userList = ref(null), logs = ref([]), orders = ref([])
+const dashboard = ref(null), analytics = ref({}), products = ref([]), userList = ref(null), logs = ref([]), orders = ref([])
 const settings = reactive({ purchasePointsPerYuan: 10, invitePointsPerYuan: .01, couponAmount: 50 })
 const productForm = reactive({ id: null, name: '', imageUrl: '', description: '', price: '', quantity: 10, saleStartAt: dateInput(new Date()), online: true })
 const productImageFile = ref(null), productModalOpen = ref(false), productDetailOpen = ref(false), productDetail = ref(null)
@@ -297,6 +287,7 @@ const logColumns = [{ key: 'createdAt', label: '操作时间', format: date }, {
 const orderColumns = [
   { key: 'orderType', label: '订单类型', minWidth: 110 }, { key: 'id', label: '订单编号', minWidth: 170 },
   { key: 'buyerNickname', label: '买家昵称', minWidth: 120 }, { key: 'sellerNickname', label: '卖家昵称', minWidth: 120 },
+  { key: 'imageUrl', label: '商品图片', image: true, minWidth: 96 },
   { key: 'productName', label: '商品名称', minWidth: 170 }, { key: 'quantity', label: '数量' },
   { key: 'amount', label: '商品金额' }, { key: 'pointsDiscount', label: '积分抵扣' },
   { key: 'couponDiscount', label: '优惠券抵扣' }, { key: 'simulatedPaid', label: '模拟实付' },
@@ -310,7 +301,7 @@ async function refresh(draft) {
   const id = ++requestId, tab = activeTab.value, query = draft ? { ...draft } : null
   loading.value = true; error.value = ''
   try {
-    if (tab === 'overview') { const [a,b,c] = await Promise.all([api('/admin/dashboard'), api('/admin/products'), api('/admin/operations')]); if (id !== requestId) return; dashboard.value = a; products.value = b; logs.value = c }
+    if (tab === 'overview') { const [a,b,c] = await Promise.all([api('/admin/dashboard'), api('/admin/dashboard/charts'), api('/admin/operations')]); if (id !== requestId) return; dashboard.value = a; analytics.value = b; logs.value = c }
     else if (tab === 'products') { const data = await api('/admin/products'); if (id !== requestId) return; products.value = data; if (query) productQuery.value = query }
     else if (tab === 'users') await Promise.all([userList.value?.load(), ...memberLists.value.map(list => list.load())])
     else if (tab === 'logs') { const data = await api('/admin/operations'); if (id === requestId) logs.value = data }
@@ -431,12 +422,12 @@ async function saveSettings() { saving.value=true; try { Object.assign(settings,
 .admin-modal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-top: 16px; }
 .admin-modal-detail { margin: 0; padding: 0; background: #fff; }
 .admin-product-detail { display: grid; gap: 16px; }
-.admin-product-detail > img { width: 100%; max-height: 300px; border-radius: 14px; background: #f5f7fb; object-fit: contain; }
+.admin-product-detail > .profile-image-root { width: 100%; height: min(300px, 35vh); border-radius: 14px; background: #f5f7fb; }
 .admin-product-detail-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; color: #596a82; font-size: 13px; line-height: 1.6; }
 .admin-product-detail-grid span { min-width: 0; overflow-wrap: anywhere; }
 .config-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .config-note { grid-column: 1/-1; padding: 14px; border-radius: 12px; color: #746c68; background: #faf5f1; font-size: 10px; line-height: 1.75; }
-.admin-order-detail-image { width: min(100%, 360px); height: 230px; margin-bottom: 8px; border-radius: 12px; }
+.admin-order-detail-image { width: min(100%, 360px); height: min(230px, 35vh); margin: 0 auto 8px; border-radius: 12px; background: #f5f7fb; }
 @media (max-width: 900px) { .admin-user-edit, .admin-product-detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 650px) { .admin-form-grid, .config-grid, .admin-user-edit, .admin-modal-form { grid-template-columns: 1fr; } .admin-product-detail-grid { grid-template-columns: 1fr; } .admin-modal-detail .admin-user-detail-grid { grid-template-columns: 1fr; } .admin-modal-detail .admin-modal-actions { justify-content: flex-start; } }
 </style>

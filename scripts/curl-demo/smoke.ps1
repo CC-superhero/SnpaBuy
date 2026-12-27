@@ -5,9 +5,7 @@ function Post-Json($uri, $body, $headers = @{}) {
   Invoke-RestMethod -Method Post -Uri $uri -Headers $headers -ContentType 'application/json' -Body ($body | ConvertTo-Json -Depth 6)
 }
 
-$imagePath = Join-Path ([IO.Path]::GetTempPath()) ("snapbuy-smoke-$([guid]::NewGuid()).png")
-[IO.File]::WriteAllBytes($imagePath, [Convert]::FromBase64String('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO6ShxQAAAAASUVORK5CYII='))
-try {
+$imagePath = Join-Path $PSScriptRoot 'sample-headphones.png'
 $adminLogin = Post-Json "$baseUrl/auth/login" @{ phone = '13800000000'; password = $(if ($env:SNAPBUY_TEST_ADMIN_PASSWORD) { $env:SNAPBUY_TEST_ADMIN_PASSWORD } else { 'SnapBuy@123' }) }
 $adminHeaders = @{ Authorization = "Bearer $($adminLogin.data.token)" }
 $admin = $adminLogin.data.user
@@ -27,8 +25,9 @@ $coupon = Post-Json "$baseUrl/admin/users/coupons" @{ id = $memberA.data.user.id
 Post-Json "$baseUrl/admin/users/points" @{ id = $memberA.data.user.id; data = @{ amount = 5000; memo = 'Smoke flow seed points' } } $adminHeaders | Out-Null
 $purchase = Post-Json "$baseUrl/user/products/purchase" @{ id = $productId; data = @{ requestId = [guid]::NewGuid().ToString(); pointsToUse = 10; couponId = $coupon.data.id } } $headersA
 if ([decimal]$purchase.data.simulatedPayable -ne [decimal]1479) { throw "Unexpected simulated amount: $($purchase.data.simulatedPayable)" }
-$purchasedInventory = (Post-Json "$baseUrl/user/warehouse" @{} $headersA).data | Where-Object { $_.productId -eq $productId } | Select-Object -First 1
+$purchasedInventory = (Post-Json "$baseUrl/user/warehouse" @{} $headersA).data.items | Where-Object { $_.productId -eq $productId } | Select-Object -First 1
 if (-not $purchasedInventory) { throw 'Flash purchase did not create an inventory item.' }
+if ($purchasedInventory.imageUrl -ne $adminImage.data.url) { throw 'Purchased inventory lost the uploaded image.' }
 Post-Json "$baseUrl/admin/inventory/list" @{ id = $purchasedInventory.id } $adminHeaders | Out-Null
 $marketItem = (Post-Json "$baseUrl/market" @{} $adminHeaders).data | Where-Object { $_.id -eq $purchasedInventory.id } | Select-Object -First 1
 if (-not $marketItem) { throw 'Listing did not appear in the marketplace.' }
@@ -39,8 +38,9 @@ $memberB = Invoke-RestMethod -Method Post -Uri "$baseUrl/auth/register" -Content
 $headersB = @{ Authorization = "Bearer $($memberB.data.token)" }
 if ($memberB.data.user.inviterId -ne $memberA.data.user.id) { throw 'Invite relationship was not recorded.' }
 Post-Json "$baseUrl/market/buy" @{ id = $marketItem.id; data = @{ expectedUpdatedAt = $marketItem.updatedAt; quantity = 1 } } $headersB | Out-Null
-$buyerInventory = (Post-Json "$baseUrl/user/warehouse" @{} $headersB).data | Where-Object { $_.productId -eq $productId } | Select-Object -First 1
+$buyerInventory = (Post-Json "$baseUrl/user/warehouse" @{} $headersB).data.items | Where-Object { $_.productId -eq $productId } | Select-Object -First 1
 if (-not $buyerInventory) { throw 'Marketplace purchase did not transfer inventory.' }
+if ($buyerInventory.imageUrl -ne $adminImage.data.url) { throw 'Resale inventory lost the uploaded image.' }
 
 Post-Json "$baseUrl/admin/inventory/quantity" @{ id = $buyerInventory.id; data = @{ quantity = 2; reason = 'Smoke flow partial transfer' } } $adminHeaders | Out-Null
 Post-Json "$baseUrl/admin/inventory/transfer" @{ id = $buyerInventory.id; data = @{ targetUserId = $memberA.data.user.id; quantity = 1; reason = 'Smoke flow transfer' } } $adminHeaders | Out-Null
@@ -73,6 +73,3 @@ $operations = Post-Json "$baseUrl/admin/operations" @{} $adminHeaders
   DashboardUsers = $dashboard.data.users
   OperationLogCount = $operations.data.Count
 } | ConvertTo-Json -Depth 5
-} finally {
-  Remove-Item -LiteralPath $imagePath -ErrorAction SilentlyContinue
-}

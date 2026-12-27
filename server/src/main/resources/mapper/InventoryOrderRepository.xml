@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.snapbuy.repository.InventoryOrderRepository">
+    <select id="dashboardDays" resultType="com.snapbuy.dto.Views$DashboardDay">
+        select cast(created_at as date) as `day`,
+               coalesce(sum(simulated_paid), 0) as spending,
+               coalesce(sum(quantity), 0) as sold_quantity
+        from inventory_orders
+        where created_at &gt;= #{from} and created_at &lt; #{until}
+        group by cast(created_at as date)
+        order by 1
+    </select>
+    <select id="topUserSpending" resultType="com.snapbuy.dto.Views$UserSpending">
+        select u.id as user_id, u.nickname, u.phone,
+               coalesce(sum(o.simulated_paid), 0) as total_paid
+        from inventory_orders o
+        join user_accounts u on u.id = o.buyer_id
+        group by u.id, u.nickname, u.phone
+        order by total_paid desc, u.id
+        limit 10
+    </select>
+</mapper>

@@ -1,6 +1,9 @@
 <template>
   <div class="data-list-wrap" :aria-busy="loading">
-    <ElTable class="pro-table" :aria-label="label" :data="rows" :empty-text="loading ? '加载中…' : empty" stripe>
+    <ElTable class="pro-table" :aria-label="label" :data="rows" stripe>
+      <template #empty>
+        <span>{{ loading ? '' : empty }}</span>
+      </template>
       <ElTableColumn v-for="column in columns" :key="column.key" :prop="column.key"
         :label="column.label" :min-width="column.minWidth || (column.image ? 72 : column.key === 'detail' ? 260 : 96)">
         <template #default="{ row: item }">
@@ -14,7 +17,6 @@
         <template #default="{ row }"><div class="data-actions"><slot name="actions" :item="row" /></div></template>
       </ElTableColumn>
     </ElTable>
-    <ProLoading v-if="loading" />
     <ElPagination v-if="paginate && items.length" v-model:current-page="page" v-model:page-size="size"
       class="data-pagination" layout="total, sizes, prev, pager, next" :pager-count="5"
       :page-sizes="[5, 10, 20, 50]" :total="items.length" />
@@ -27,7 +29,6 @@ import { computed, ref, watch } from 'vue'
 import { ElTable, ElTableColumn, ElPagination } from 'element-plus'
 import 'element-plus/es/components/table/style/css'
 import 'element-plus/es/components/pagination/style/css'
-import ProLoading from './ProLoading.vue'
 const props = defineProps({
   actionWidth: { type: Number, default: 232 },
   label: String, columns: Array, items: Array, loading: Boolean,

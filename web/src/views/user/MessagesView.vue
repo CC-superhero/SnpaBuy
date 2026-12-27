@@ -4,15 +4,14 @@
     <h1 class="page-title">站内信</h1>
     <p class="page-subtitle">库存转移、商品交易和账号相关提醒都会发送到这里。</p>
     <Feedback :message="error" :error="Boolean(error)" />
-    <ProLoading v-if="loading" />
-    <div v-else-if="messages.length" class="message-list">
+    <div v-if="loading || messages.length" class="message-list" :aria-busy="loading">
       <article v-for="item in messages" :key="item.id" class="message-card" :class="{ unread: !item.read }">
         <div class="message-mark">{{ item.read ? '✓' : '✉' }}</div>
         <div class="message-copy"><div class="message-title">{{ item.title }} <span v-if="!item.read" class="pill pill-orange">未读</span></div><p>{{ item.content }}</p><small>{{ new Date(item.createdAt).toLocaleString('zh-CN') }}</small></div>
         <ProButton v-if="!item.read" tone="secondary" @click="markRead(item)">标为已读</ProButton>
       </article>
     </div>
-    <div v-else class="empty-state">目前没有站内信。</div>
+    <div v-else-if="!error" class="empty-state">目前没有站内信。</div>
   </div>
 </template>
 
@@ -20,7 +19,6 @@
 import ProButton from '../../components/ProButton.vue'
 import { onMounted, onUnmounted, ref } from 'vue'
 import { api } from '../../services/api'
-import ProLoading from '../../components/ProLoading.vue'
 import Feedback from '../../components/Feedback.vue'
 
 const messages = ref([])

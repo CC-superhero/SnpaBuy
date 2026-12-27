@@ -8,8 +8,7 @@
       <div class="asset-spark">✦</div>
       <RouterLink to="/user" class="button button-primary">去参加抢购 →</RouterLink>
     </section>
-    <ProLoading v-if="loading" />
-    <div v-else class="asset-columns">
+    <div class="asset-columns" :aria-busy="loading">
       <section>
         <div class="section-heading compact-heading"><div><h2>我的优惠券</h2><p>{{ couponRule }} · 长期有效</p></div></div>
         <div v-if="coupons.length" class="coupon-list">
@@ -19,7 +18,7 @@
             <span class="pill" :class="coupon.used ? '' : 'pill-orange'">{{ coupon.used ? '已核销' : '可使用' }}</span>
           </article>
         </div>
-        <div v-else class="empty-state">暂时没有优惠券。</div>
+        <div v-else-if="!loading && !error" class="empty-state">暂时没有优惠券。</div>
       </section>
       <section>
         <div class="section-heading compact-heading"><div><h2>积分明细</h2><p>每一笔积分变化都可以追溯。</p></div></div>
@@ -30,7 +29,7 @@
             <strong class="ledger-amount" :class="{ positive: row.changeAmount > 0 }">{{ row.changeAmount > 0 ? '+' : '' }}{{ Number(row.changeAmount).toLocaleString() }}</strong>
           </article>
         </div>
-        <div v-else class="empty-state">抢购或邀请好友后，积分明细会显示在这里。</div>
+        <div v-else-if="!loading && !error" class="empty-state">抢购或邀请好友后，积分明细会显示在这里。</div>
       </section>
     </div>
     <Feedback :message="error" :error="Boolean(error)" />
@@ -43,7 +42,6 @@ import { RouterLink } from 'vue-router'
 import { api } from '../../services/api'
 import { couponRule } from '../../services/couponRule'
 import { auth } from '../../stores/auth'
-import ProLoading from '../../components/ProLoading.vue'
 import Feedback from '../../components/Feedback.vue'
 
 const coupons = ref([])

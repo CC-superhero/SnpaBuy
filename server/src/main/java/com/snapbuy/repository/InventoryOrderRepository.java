@@ -1,9 +1,12 @@
 package com.snapbuy.repository;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.snapbuy.dto.Views;
 import com.snapbuy.entity.InventoryOrder;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Mapper
@@ -28,4 +31,8 @@ public interface InventoryOrderRepository extends EntityRepository<InventoryOrde
         if (totals.isEmpty() || totals.get(0) == null) return BigDecimal.ZERO;
         return totals.get(0) instanceof BigDecimal amount ? amount : new BigDecimal(totals.get(0).toString());
     }
+
+    List<Views.DashboardDay> dashboardDays(@Param("from") LocalDateTime from, @Param("until") LocalDateTime until);
+
+    List<Views.UserSpending> topUserSpending();
 }

@@ -6,9 +6,8 @@
       <ProButton tone="secondary" @click="goBack">← 返回</ProButton>
       <p class="page-subtitle">手机号用于登录，昵称可重复。</p>
     </div>
-    <ProLoading v-if="loading" />
-    <Feedback v-else-if="!form.phone" :message="message" error />
-    <section v-else class="content-card profile-card">
+    <Feedback v-if="!loading && !form.phone" :message="message" error />
+    <section v-else class="content-card profile-card" :aria-busy="loading" :inert="loading">
       <div class="profile-heading">
         <div class="profile-avatar"><ProfileImage :src="form.avatarUrl" :fallback="form.nickname?.slice(0, 1) || '我'" alt="头像" /></div>
         <div><h2>{{ form.nickname || 'SnapBuy 用户' }}</h2><p>专属邀请码：<strong>{{ form.inviteCode || '—' }}</strong> · 手机号 {{ form.phone || '—' }}</p></div>
@@ -37,7 +36,6 @@ import { updateUser } from '../../stores/auth'
 import ProInput from '../../components/ProInput.vue'
 import ProForm from '../../components/ProForm.vue'
 import ProButton from '../../components/ProButton.vue'
-import ProLoading from '../../components/ProLoading.vue'
 import Feedback from '../../components/Feedback.vue'
 import ProfileImage from '../../components/ProfileImage.vue'
 import ProImageUpload from '../../components/ProImageUpload.vue'

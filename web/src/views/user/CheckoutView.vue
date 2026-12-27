@@ -5,7 +5,6 @@
     <div v-if="!receipt" class="profile-toolbar checkout-toolbar">
       <ProButton tone="secondary" :disabled="submitting" @click="goBack">← 返回</ProButton>
     </div>
-    <ProLoading v-if="loading" />
     <Feedback :message="error" :error="Boolean(error)" />
     <div v-if="receipt" class="success-panel">
       <div class="success-mark">✓</div><p class="eyebrow">ORDER CONFIRMED</p><h2>抢购成功，商品已经入库</h2>
@@ -13,27 +12,27 @@
       <div class="checkout-summary"><div class="summary-row"><span>模拟应付金额</span><strong>¥{{ money(receipt.simulatedPayable) }}</strong></div><div class="summary-row"><span>积分抵扣</span><strong>−¥{{ money(confirmedPointsDiscount) }}</strong></div><div class="summary-row"><span>优惠券抵扣</span><strong>−¥{{ money(confirmedCouponDiscount) }}</strong></div><div class="summary-row summary-total"><span>当前积分</span><strong>{{ Number(receipt.pointsBalance).toLocaleString() }} 积分</strong></div></div>
       <div class="success-actions"><RouterLink class="button button-primary" to="/user/warehouse">查看我的仓库 →</RouterLink><RouterLink class="button button-secondary" to="/user">继续逛逛</RouterLink></div>
     </div>
-    <div v-else-if="product" class="checkout-layout">
+    <div v-else-if="loading || product" class="checkout-layout" :aria-busy="loading">
       <section class="content-card">
-        <div class="checkout-product"><ProfileImage :src="product.imageUrl" :alt="product.name" /><div><span class="pill pill-orange">限时抢购</span><h2>{{ product.name }}</h2><p>{{ product.description }}</p><div class="checkout-price">¥{{ money(product.price) }} / 件</div><p>当前库存 {{ product.remainingQuantity }} 件</p></div></div>
-        <div class="checkout-summary"><div class="summary-row"><span>抢购商品</span><strong>{{ product.name }}</strong></div><div class="summary-row"><span>购买数量</span><strong>{{ count }} 件</strong></div><div class="summary-row"><span>商品小计</span><strong>¥{{ money(totalPrice) }}</strong></div><div class="summary-row"><span>成交后积分奖励</span><strong>{{ validPreview ? '+' + reward + ' 积分' : '—' }}</strong></div><div class="summary-row"><span>支付方式</span><strong>模拟确认，不会扣除真实款项</strong></div></div>
+        <div v-if="product" class="checkout-product"><ProfileImage :src="product.imageUrl" :alt="product.name" /><div><span class="pill pill-orange">限时抢购</span><h2>{{ product.name }}</h2><p>{{ product.description }}</p><div class="checkout-price">¥{{ money(product.price) }} / 件</div><p>当前库存 {{ product.remainingQuantity }} 件</p></div></div>
+        <div v-if="product" class="checkout-summary"><div class="summary-row"><span>抢购商品</span><strong>{{ product.name }}</strong></div><div class="summary-row"><span>购买数量</span><strong>{{ count }} 件</strong></div><div class="summary-row"><span>商品小计</span><strong>¥{{ money(totalPrice) }}</strong></div><div class="summary-row"><span>成交后积分奖励</span><strong>{{ validPreview ? '+' + reward + ' 积分' : '—' }}</strong></div><div class="summary-row"><span>支付方式</span><strong>模拟确认，不会扣除真实款项</strong></div></div>
       </section>
       <section class="content-card pay-card">
         <p class="eyebrow">PAYMENT PREVIEW</p><h2 class="pay-title">模拟支付</h2><p class="page-subtitle">选择可用积分或优惠券，确认后立即完成本次抢购。</p>
-        <div class="checkout-fields">
+        <div class="checkout-fields" :inert="loading">
           <div class="quantity-stepper">
-            <ProButton tone="secondary" aria-label="减少购买数量" :disabled="submitting || count <= 1" @click="quantity = count - 1">−</ProButton>
-            <ProInput v-model="quantity" label="购买数量" type="number" min="1" step="1" :max="product.remainingQuantity" :disabled="submitting" />
-            <ProButton tone="secondary" aria-label="增加购买数量" :disabled="submitting || count >= product.remainingQuantity" @click="quantity = count + 1">＋</ProButton>
+            <ProButton tone="secondary" aria-label="减少购买数量" :disabled="loading || submitting || count <= 1" @click="quantity = count - 1">−</ProButton>
+            <ProInput v-model="quantity" label="购买数量" type="number" min="1" step="1" :max="product?.remainingQuantity" :disabled="loading || submitting" />
+            <ProButton tone="secondary" aria-label="增加购买数量" :disabled="loading || submitting || count >= product?.remainingQuantity" @click="quantity = count + 1">＋</ProButton>
           </div>
-          <p class="field-hint">最多可购买 {{ product.remainingQuantity }} 件</p>
-          <Feedback v-if="quantityError" :message="quantityError" error />
-          <ProInput v-model="points" label="使用积分" type="number" min="0" :max="balance" step="0.01" :placeholder="`最多 ${balance} 积分`" @input="limitPoints" />
+          <p class="field-hint">最多可购买 {{ product?.remainingQuantity ?? '—' }} 件</p>
+          <Feedback v-if="product && quantityError" :message="quantityError" error />
+          <ProInput v-model="points" :disabled="loading" label="使用积分" type="number" min="0" :max="balance" step="0.01" :placeholder="`最多 ${balance} 积分`" @input="limitPoints" />
           <p class="field-hint">每 10 积分抵 1 元 · 余额 {{ balance.toLocaleString() }}</p>
           <ProSelect v-model="couponId" label="选择优惠券" :options="couponOptions" />
           <p class="field-hint">{{ couponRule }}，每单限用一张。</p>
         </div>
-        <div class="checkout-summary">
+        <div v-if="product" class="checkout-summary">
           <div class="summary-row"><span>商品金额</span><strong>¥{{ money(totalPrice) }}</strong></div>
           <div class="summary-row"><span>积分抵扣</span><strong>−¥{{ money(pointsDiscount) }}</strong></div>
           <div class="summary-row"><span>优惠券抵扣</span><strong>−¥{{ money(couponDiscount) }}</strong></div>
@@ -59,7 +58,6 @@ import { auth, updateUser } from '../../stores/auth'
 import ProInput from '../../components/ProInput.vue'
 import ProSelect from '../../components/ProSelect.vue'
 import ProButton from '../../components/ProButton.vue'
-import ProLoading from '../../components/ProLoading.vue'
 import Feedback from '../../components/Feedback.vue'
 import { notify } from '../../services/notify'
 
@@ -137,7 +135,7 @@ onMounted(async () => {
   finally { loading.value = false }
 })
 
-const canPurchase = computed(() => !submitting.value && !receipt.value && validPreview.value)
+const canPurchase = computed(() => !!product.value && !submitting.value && !receipt.value && validPreview.value)
 
 useSaleRefresh(() => !!product.value && !submitting.value && !receipt.value &&
   product.value.saleStatus !== 'SOLD_OUT', async signal => {

@@ -3,7 +3,7 @@
     <span class="field-label">{{ label }}</span>
     <div class="image-upload-control">
       <div class="image-upload-preview">
-        <ProfileImage v-if="file || imageUrl" :src="file || imageUrl" :alt="`${label}预览`" fallback="图片加载中或不可用" />
+        <ProfileImage v-if="file || imageUrl" :src="file || imageUrl" :alt="`${label}预览`" />
         <span v-else>选择图片后在这里预览</span>
       </div>
       <div class="image-upload-actions">

@@ -17,4 +17,9 @@ public class DashboardController {
     public Views.Dashboard dashboard() {
         return service.dashboard();
     }
+
+    @PostMapping("/admin/dashboard/charts")
+    public Views.DashboardAnalytics dashboardAnalytics() {
+        return service.dashboardAnalytics();
+    }
 }

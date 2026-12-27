@@ -4,7 +4,7 @@
     <ProInput v-model="draft.phone" label="手机号" type="tel" placeholder="输入手机号" />
     <ProSelect v-model="draft.status" label="用户状态" :options="statuses" />
     <div class="admin-toolbar-actions">
-      <ProButton :loading="loading" @click="load({ ...draft })">查询</ProButton>
+      <ProButton :disabled="loading" @click="load({ ...draft })">查询</ProButton>
       <ProButton tone="secondary" @click="Object.assign(draft, defaults)">重置</ProButton>
     </div>
   </div>
@@ -44,7 +44,7 @@ const columns = [
   { key: 'points', label: '积分', format: v => Number(v).toLocaleString() },
   { key: 'inviteCode', minWidth: 116, label: '邀请码' }, { key: 'inviterNickname', label: '邀请人昵称' },
 ]
-const rows = ref([]), queryKey = ref(0), loading = ref(false), error = ref('')
+const rows = ref([]), queryKey = ref(0), loading = ref(true), error = ref('')
 let applied = defaults, request = 0
 async function load(filters = applied) {
   const id = ++request

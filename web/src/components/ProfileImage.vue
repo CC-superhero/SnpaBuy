@@ -4,32 +4,33 @@
       <ElImage class="profile-image-element" :src="url" :alt="alt || ''" :fit="fit"
         decoding="async" referrerpolicy="no-referrer" @load="imageLoaded" @error="imageFailed">
       <template #placeholder>
-        <span class="profile-image-placeholder" aria-hidden="true">
-          <ElIcon><Picture /></ElIcon><small>图片加载中</small>
-        </span>
-      </template>
-      <template #error>
-        <span class="profile-image-placeholder">
-          <ElIcon v-if="!hasCustomFallback"><Picture /></ElIcon><small>{{ fallback }}</small>
-        </span>
+        <span class="profile-image-placeholder" aria-hidden="true">{{ hasCustomFallback ? fallback : '' }}</span>
       </template>
       </ElImage>
     </span>
-    <span v-else class="profile-image-placeholder" :class="{ 'is-loading': loading }">
-      <ElIcon v-if="!hasCustomFallback"><Picture /></ElIcon>
-      <small>{{ loading || (props.src && !failed) ? '图片加载中' : fallback }}</small>
+    <span v-else-if="failed && !hasCustomFallback" class="profile-image-placeholder image-retry"
+      role="button" tabindex="0" title="图片加载失败，点击重试" aria-label="图片加载失败，点击重试"
+      @click.stop="startImage(src)" @keydown.enter.stop.prevent="startImage(src)" @keydown.space.stop.prevent="startImage(src)">
+      <ElIcon><RefreshRight /></ElIcon>
+      <small>加载失败</small><small class="retry-hint">点击重试</small>
     </span>
+    <span v-else-if="src && !failed && !hasCustomFallback" class="profile-image-placeholder" aria-hidden="true"></span>
+    <span v-else class="profile-image-placeholder">
+      <ElIcon v-if="!hasCustomFallback"><Picture /></ElIcon>
+      <small>{{ fallback }}</small>
+    </span>
+    <Teleport v-if="originalOpen && originalUrl" to="body">
+      <ImagePreview :src="originalUrl" :name="alt" @close="originalOpen = false" />
+    </Teleport>
   </span>
-  <ElImageViewer v-if="originalOpen && originalUrl" :url-list="[originalUrl]" teleported
-    :zoom-rate="1.2" :min-scale="0.2" :max-scale="7" @close="originalOpen = false" />
 </template>
 
 <script setup>
-import { ElIcon, ElImage, ElImageViewer } from 'element-plus'
+import { ElIcon, ElImage } from 'element-plus'
 import 'element-plus/es/components/image/style/css'
-import 'element-plus/es/components/image-viewer/style/css'
+import ImagePreview from './ImagePreview.vue'
 import { notify } from '../services/notify'
-import { Picture } from '@element-plus/icons-vue'
+import { Picture, RefreshRight } from '@element-plus/icons-vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { loadImage } from '../services/api'
 
@@ -61,7 +62,7 @@ async function resolveImage(src) {
   const id = ++loadId
   const request = new AbortController()
   controller = request
-  requestTimeout = setTimeout(() => request.abort(), 12000)
+  requestTimeout = setTimeout(imageFailed, 12000)
   loading.value = true
   failed.value = false
   try {
@@ -72,12 +73,9 @@ async function resolveImage(src) {
       url.value = objectUrl
     } else if (image) url.value = image
     else failed.value = true
-    if (url.value) displayTimeout = setTimeout(() => imageFailed(), 12000)
+    if (url.value) displayTimeout = setTimeout(imageFailed, 12000)
   } catch {
-    if (id === loadId) {
-      url.value = ''
-      failed.value = true
-    }
+    if (id === loadId) imageFailed()
   } finally {
     if (id === loadId) {
       clearTimeout(requestTimeout)
@@ -88,25 +86,22 @@ async function resolveImage(src) {
 }
 
 async function openOriginal() {
-  if (!props.src) return
+  if (!url.value || originalOpen.value) return
   originalOpen.value = true
   if (originalUrl.value) return
-  if (props.src instanceof File) {
-    originalObjectUrl = URL.createObjectURL(props.src)
-    originalUrl.value = originalObjectUrl
+  if (props.src instanceof File || !/^\/api\/images\//.test(props.src)) {
+    originalUrl.value = url.value
     return
   }
-  if (!/^\/api\/images\//.test(props.src)) {
-    originalUrl.value = props.src
-    return
-  }
-  const request = new AbortController()
+  const id = loadId
   try {
-    const image = await loadImage(props.src, request.signal, true)
+    const image = await loadImage(props.src, controller.signal, true)
+    if (id !== loadId) return
     if (!(image instanceof Blob)) throw new Error('原图不可用')
     originalObjectUrl = URL.createObjectURL(image)
     originalUrl.value = originalObjectUrl
   } catch {
+    if (id !== loadId) return
     originalOpen.value = false
     notify('原图加载失败，请稍后重试', 'error')
   }
@@ -140,12 +135,8 @@ function imageLoaded() {
 }
 
 function imageFailed() {
-  if (displayTimeout) clearTimeout(displayTimeout)
-  displayTimeout = null
+  resetImage()
   failed.value = true
-  url.value = ''
-  if (objectUrl) URL.revokeObjectURL(objectUrl)
-  objectUrl = ''
 }
 
 function startImage(src) {
@@ -185,13 +176,17 @@ onBeforeUnmount(resetImage)
 </script>
 
 <style scoped>
-.profile-image-root { display: block; width: 100%; min-width: 0; min-height: 0; overflow: hidden; }
+.profile-image-root { display: block; min-width: 0; min-height: 0; overflow: hidden; }
 .profile-image-placeholder { display: flex; width: 100%; height: 100%; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: #8392a8; background: #eef3f9; font-size: 12px; }
 .profile-image-placeholder :deep(.el-icon) { font-size: 22px; }
 .profile-image-placeholder small { font-size: inherit; }
-.has-custom-fallback > .profile-image-placeholder { color: inherit; background: transparent; }
+.image-retry { cursor: pointer; color: #526782; line-height: 1.2; }
+.retry-hint { color: #2563eb; }
+.data-list-image .profile-image-placeholder { font-size: 10px; line-height: 1.2; gap: 3px; }
+.data-list-image .profile-image-placeholder :deep(.el-icon) { font-size: 16px; }
+.data-list-image .retry-hint { display: none; }
+.has-custom-fallback .profile-image-placeholder { color: inherit; background: transparent; font-size: inherit; }
 .has-custom-fallback > .profile-image-placeholder small { font-size: inherit; }
-.is-loading { color: #8b98aa; }
 .profile-image-click-target { display: block; width: 100%; height: 100%; cursor: zoom-in; }
 .profile-image-element { display: block; width: 100%; height: 100%; }
 .profile-image-element :deep(.el-image__inner) { display: block; width: 100%; height: 100%; }
