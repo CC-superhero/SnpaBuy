@@ -16,7 +16,7 @@ try {
   $env:SNAPBUY_JWT_SECRET = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
   $env:SPRING_DATASOURCE_URL = 'jdbc:h2:mem:snapbuy_orders_smoke;MODE=MySQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE'
   $process = Start-Process -FilePath (Join-Path $env:JAVA_HOME 'bin\java.exe') `
-    -ArgumentList @('-cp', $runtimePath, 'com.snapbuy.SnapbuyApplication', '--server.address=127.0.0.1', "--server.port=$port") `
+    -ArgumentList @('-cp', $runtimePath, 'com.snapbuy.SnapbuyApplication', '--snapbuy.sms.mode=local', '--server.address=127.0.0.1', "--server.port=$port") `
     -WorkingDirectory $serverRoot -WindowStyle Hidden -PassThru `
     -RedirectStandardOutput (Join-Path $env:TEMP 'snapbuy-orders-smoke.out.log') `
     -RedirectStandardError (Join-Path $env:TEMP 'snapbuy-orders-smoke.err.log')
@@ -39,23 +39,23 @@ try {
   $response = Invoke-WebRequest -Uri "$base/api/user/orders" -Method Post -ContentType 'application/json' `
     -Headers @{ Authorization = "Bearer $($login.data.token)" } -Body '{}'
   $orders = $response.Content | ConvertFrom-Json
-  if ($orders.code -ne 0 -or $orders.message -ne 'success' -or -not ($orders.data -is [array])) {
+  if ($orders.code -ne 0 -or $orders.message -ne 'success' -or -not ($orders.data.items -is [array])) {
     throw '订单接口包装或数据格式不符合前端约定'
   }
   $adminResponse = Invoke-WebRequest -Uri "$base/api/admin/orders" -Method Post -ContentType 'application/json' `
     -Headers @{ Authorization = "Bearer $($login.data.token)" } -Body '{}'
   $adminOrders = $adminResponse.Content | ConvertFrom-Json
-  if ($adminOrders.code -ne 0 -or $adminOrders.message -ne 'success' -or -not ($adminOrders.data -is [array])) {
+  if ($adminOrders.code -ne 0 -or $adminOrders.message -ne 'success' -or -not ($adminOrders.data.items -is [array])) {
     throw '管理员订单接口包装或数据格式不符合前端约定'
   }
-  $filterBody = @{ orderId = '999999'; orderType = 'FLASH_SALE'; productName = '不存在的商品'; sellerNickname = '不存在的卖家' } | ConvertTo-Json -Compress
+  $filterBody = @{ orderId = '999999'; orderType = 1; productName = '不存在的商品'; sellerNickname = '不存在的卖家' } | ConvertTo-Json -Compress
   $filteredResponse = Invoke-WebRequest -Uri "$base/api/admin/orders" -Method Post -ContentType 'application/json' `
     -Headers @{ Authorization = "Bearer $($login.data.token)" } -Body $filterBody
   $filteredOrders = $filteredResponse.Content | ConvertFrom-Json
-  if ($filteredOrders.code -ne 0 -or -not ($filteredOrders.data -is [array]) -or $filteredOrders.data.Count -ne 0) {
+  if ($filteredOrders.code -ne 0 -or -not ($filteredOrders.data.items -is [array]) -or $filteredOrders.data.totalElements -ne 0) {
     throw '管理员订单筛选接口验证失败'
   }
-  "订单接口通过：用户 HTTP=$([int]$response.StatusCode)，管理员 HTTP=$([int]$adminResponse.StatusCode)，筛选 HTTP=$([int]$filteredResponse.StatusCode)，隔离库订单数=$($adminOrders.data.Count)"
+  "订单接口通过：用户 HTTP=$([int]$response.StatusCode)，管理员 HTTP=$([int]$adminResponse.StatusCode)，筛选 HTTP=$([int]$filteredResponse.StatusCode)，隔离库订单数=$($adminOrders.data.totalElements)"
 } finally {
   if ($process) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
   foreach ($name in @('SNAPBUY_DATA_KEY', 'SNAPBUY_JWT_SECRET', 'SPRING_DATASOURCE_URL')) {

@@ -7,8 +7,8 @@ function sql(input) {
   return execFileSync('mysql',['--no-defaults','--protocol=TCP','--host=127.0.0.1','--port=3306',
     '--user='+process.env.DB_USER,'--batch','--skip-column-names',db],{input,encoding:'utf8',windowsHide:true}).trim()
 }
-assert.equal(sql("SELECT (SELECT COUNT(*) FROM purchase_receipts)+(SELECT COUNT(*) FROM inventory_items)"),'0')
-for(const table of ['inventory_items','purchase_receipts','points_ledger']){
+assert.equal(sql("SELECT (SELECT COUNT(*) FROM trade_details)+(SELECT COUNT(*) FROM inventory_items)"),'0')
+for(const table of ['inventory_items','trade_details','inventory_orders','inventory_batches','points_ledger']){
   const size=table==='points_ledger'?'16M':'8M'
   sql('ALTER TABLE '+table+' FORCE, AUTOEXTEND_SIZE='+size)
 }

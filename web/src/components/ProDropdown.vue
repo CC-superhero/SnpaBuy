@@ -12,6 +12,5 @@
 
 <script setup>
 import { ElDropdown, ElDropdownMenu } from 'element-plus'
-import 'element-plus/es/components/dropdown/style/css'
 defineProps({ label: String, triggerClass: String })
 </script>

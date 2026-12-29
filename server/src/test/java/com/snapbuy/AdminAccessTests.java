@@ -1,13 +1,14 @@
 package com.snapbuy;
 
-import com.snapbuy.dto.AuthDtos;
-import com.snapbuy.entity.UserAccount;
-import com.snapbuy.repository.UserAccountRepository;
-import com.snapbuy.security.AdminAccess;
-import com.snapbuy.service.JwtService;
-import com.snapbuy.service.impl.AuthServiceImpl;
-import com.snapbuy.service.AuthService;
-import com.snapbuy.service.ImageStorageService;
+import com.snapbuy.modules.auth.dto.AuthDtos;
+import com.snapbuy.modules.system.entity.UserAccount;
+import com.snapbuy.modules.system.mapper.UserAccountRepository;
+import com.snapbuy.core.security.AdminAccess;
+import com.snapbuy.modules.auth.service.SessionService;
+import com.snapbuy.modules.auth.service.impl.AuthServiceImpl;
+import com.snapbuy.modules.auth.service.AuthService;
+import com.snapbuy.modules.resource.service.ImageStorageService;
+import com.snapbuy.modules.auth.service.SmsVerificationService;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import java.util.Optional;
@@ -33,13 +34,14 @@ class AdminAccessTests {
     void disallowedAdminCannotReceiveToken() {
         UserAccountRepository users = mock(UserAccountRepository.class);
         PasswordEncoder passwords = mock(PasswordEncoder.class);
-        JwtService jwt = mock(JwtService.class);
+        SessionService sessions = mock(SessionService.class);
         UserAccount account = new UserAccount();
         account.setRole("ADMIN");
         when(users.findByPhone("13800000000")).thenReturn(Optional.of(account));
-        AuthService auth = new AuthServiceImpl(users, passwords, jwt, new AdminAccess("192.0.2.1"), mock(ImageStorageService.class));
+        AuthService auth = new AuthServiceImpl(users, passwords, sessions, new AdminAccess("192.0.2.1"),
+                mock(ImageStorageService.class), mock(SmsVerificationService.class), mock(com.snapbuy.modules.system.service.PermissionService.class));
         assertThatThrownBy(() -> auth.login(new AuthDtos.LoginRequest("13800000000", "secret"), "192.0.2.2"))
                 .hasMessageContaining("授权网络");
-        verifyNoInteractions(passwords, jwt);
+        verifyNoInteractions(passwords, sessions);
     }
 }

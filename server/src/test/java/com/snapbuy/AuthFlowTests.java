@@ -1,12 +1,12 @@
 package com.snapbuy;
 
 import com.snapbuy.common.BusinessException;
-import com.snapbuy.dto.AuthDtos;
-import com.snapbuy.repository.UserAccountRepository;
-import com.snapbuy.security.SensitiveDataCipher;
-import com.snapbuy.service.AuthService;
-import com.snapbuy.service.AccountAccessService;
-import com.snapbuy.service.SensitiveDataMigration;
+import com.snapbuy.modules.auth.dto.AuthDtos;
+import com.snapbuy.modules.system.mapper.UserAccountRepository;
+import com.snapbuy.core.security.SensitiveDataCipher;
+import com.snapbuy.modules.auth.service.AuthService;
+import com.snapbuy.modules.auth.service.AccountAccessService;
+import com.snapbuy.core.bootstrap.SensitiveDataMigration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.DefaultApplicationArguments;
@@ -50,7 +50,7 @@ class AuthFlowTests {
         var pool = java.util.concurrent.Executors.newFixedThreadPool(16);
         try {
             for (boolean banned : new boolean[]{false, true}) {
-                jdbc.update("update user_accounts set banned=? where id=?", banned, buyer.id());
+                jdbc.update("update user_accounts set status=? where id=?", banned ? 2 : 1, buyer.id());
                 var start = new java.util.concurrent.CountDownLatch(1);
                 var calls = java.util.stream.IntStream.range(0, 64).mapToObj(i -> pool.submit(() -> {
                     start.await();

@@ -6,5 +6,5 @@ $loginBody = @{ phone = $phone; password = $password } | ConvertTo-Json -Compres
 $login = Invoke-RestMethod -Uri "$baseUrl/api/auth/login" -Method Post -ContentType 'application/json' -Body $loginBody
 $response = Invoke-RestMethod -Uri "$baseUrl/api/admin/orders" -Method Post -ContentType 'application/json' `
   -Headers @{ Authorization = "Bearer $($login.data.token)" } -Body '{}'
-if ($response.code -ne 0 -or -not ($response.data -is [array])) { throw '管理员订单接口返回格式不正确' }
-$response.data | Format-Table id, orderType, buyerNickname, sellerNickname, productName, quantity, amount, simulatedPaid, createdAt
+if ($response.code -ne 0 -or -not ($response.data.items -is [array])) { throw '管理员订单接口返回格式不正确' }
+$response.data.items | Format-Table id, orderType, buyerNickname, sellerNickname, productName, quantity, amount, simulatedPaid, createdAt

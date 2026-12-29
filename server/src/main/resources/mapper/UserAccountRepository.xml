@@ -1,26 +1,52 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.snapbuy.repository.UserAccountRepository">
-    <select id="searchUsers" resultType="com.snapbuy.dto.UserListRow">
-        select u.id, u.nickname, u.phone, u.banned, u.deleted, u.points, u.invite_code,
-               u.inviter_id, inviter.nickname as inviter_nickname, u.role
-        from user_accounts u left join user_accounts inviter on inviter.id = u.inviter_id
+<mapper namespace="com.snapbuy.modules.system.mapper.UserAccountRepository">
+    <sql id="builtinRole">
+        case when exists (select 1 from sys_user_role ur join sys_role r on r.id=ur.role_id
+            and r.code='ADMIN' and r.enabled=true and r.is_delete=0
+            where ur.user_id=u.id and ur.is_delete=0) then 'ADMIN' else 'USER' end as role
+    </sql>
+    <select id="lockAdminRole" resultType="string">
+        select id from sys_role where is_delete=0 and code='ADMIN' for update
+    </select>
+    <resultMap id="profile" type="com.snapbuy.modules.system.entity.UserAccount" autoMapping="true">
+        <result column="full_name" property="fullName" typeHandler="com.snapbuy.core.persistence.SensitiveDataHandler"/>
+        <result column="address" property="address" typeHandler="com.snapbuy.core.persistence.SensitiveDataHandler"/>
+        <result column="bank_card" property="bankCard" typeHandler="com.snapbuy.core.persistence.SensitiveDataHandler"/>
+        <result column="wechat_code" property="wechatCode" typeHandler="com.snapbuy.core.persistence.SensitiveDataHandler"/>
+        <result column="alipay_code" property="alipayCode" typeHandler="com.snapbuy.core.persistence.SensitiveDataHandler"/>
+        <result column="avatar_url" property="avatarUrl" typeHandler="com.snapbuy.core.persistence.SensitiveDataHandler"/>
+        <result column="id_card" property="idCard" typeHandler="com.snapbuy.core.persistence.SensitiveDataHandler"/>
+    </resultMap>
+    <select id="account" resultMap="profile">
+        select u.*,<include refid="builtinRole"/> from user_accounts u where u.is_delete=0
+        <choose>
+            <when test="id != null">and u.id=#{id}</when>
+            <otherwise>and u.phone=#{phone}</otherwise>
+        </choose>
+        <if test="lock">for update</if>
+    </select>
+    <select id="activeAccounts" resultType="com.snapbuy.modules.system.entity.UserAccount">
+        select u.id,<include refid="builtinRole"/> from user_accounts u
+        where u.is_delete=0 and u.status=1 and u.id in
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+    <select id="searchUsers" resultType="com.snapbuy.modules.system.dto.UserListRow">
+        select u.id, u.nickname, u.phone, (u.status=2) as banned, (u.status=3) as deleted, u.points, u.invite_code,
+               u.inviter_id, inviter.nickname as inviter_nickname, <include refid="builtinRole"/>
+        from user_accounts u left join user_accounts inviter on inviter.is_delete = 0 and inviter.id = u.inviter_id
         <where>
+            u.is_delete = 0
             <if test="inviterId != null">and u.inviter_id = #{inviterId}</if>
             <if test="keyword != ''">and (locate(#{keyword}, u.nickname) > 0 or locate(#{keyword}, u.phone) > 0)</if>
             <if test="nickname != ''">and locate(#{nickname}, u.nickname) > 0</if>
             <if test="phone != ''">and locate(#{phone}, u.phone) > 0</if>
-            <choose>
-                <when test="status == 'deleted'">and u.deleted = true</when>
-                <when test="status == 'active'">and u.deleted = false and u.banned = false</when>
-                <when test="status == 'banned'">and u.deleted = false and u.banned = true</when>
-                <when test="status != 'all'">and 1 = 0</when>
-            </choose>
+            <if test="status != null">and u.status=#{status}</if>
         </where>
         order by u.created_at desc, u.id desc
     </select>
-    <select id="inviterIds" resultType="long">
-        select distinct inviter_id from user_accounts where inviter_id is not null and id in
+    <select id="inviterIds" resultType="string">
+        select distinct inviter_id from user_accounts where is_delete = 0 and inviter_id is not null and id in
         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     </select>
 </mapper>

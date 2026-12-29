@@ -1,0 +1,4 @@
+snapbuy:
+  environment: test
+  sms:
+    mode: local

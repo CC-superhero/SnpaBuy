@@ -22,7 +22,6 @@
 <script setup>
 import { ref } from 'vue'
 import { ElUpload } from 'element-plus'
-import 'element-plus/es/components/upload/style/css'
 import ProfileImage from './ProfileImage.vue'
 import ProButton from './ProButton.vue'
 

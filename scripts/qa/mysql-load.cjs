@@ -108,8 +108,8 @@ async function benchmark(groups,ops){
         const quantity=mode?n/10:n
         const name='实测'+n+'人·'+(mode?'限量':'足量')
         const product=await ops('/products/create',{name,quantity,price:1200,imageUrl:'/images/earbuds.svg',
-          description:'并发验收，限每个测试账号本轮确认一次',saleStartAt:'2025-01-01T00:00:00',online:true})
-        assert.equal(product.saleStatus,'ON_SALE')
+          description:'并发验收，限每个测试账号本轮确认一次',saleStartAt:'2025-01-01T00:00:00',online:1})
+        assert.equal(product.saleStatus,2)
         await runWave(people,mode,quantity,product,agents.slice(0,n))
         await delay(1500)
       }

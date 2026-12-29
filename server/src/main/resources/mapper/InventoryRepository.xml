@@ -1,38 +1,68 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.snapbuy.repository.InventoryRepository">
-    <update id="backfillSources">
-        update inventory_items
-        set source_type = coalesce((
-            select case when o.buyer_id != inventory_items.owner_id then 'TRANSFER' else o.order_type end
-            from inventory_orders o where o.id = inventory_items.order_id
-        ), 'LEGACY')
-        where source_type is null
-    </update>
-    <select id="searchMarket" resultType="com.snapbuy.entity.InventoryItem">
-        select * from inventory_items
-        where status = 'LISTED' and online = true and quantity > 0 and owner_id != #{buyer}
-        <if test="filter.status != ''">and status = #{filter.status}</if>
-        <if test="filter.name != ''">and locate(lower(#{filter.name}), lower(product_name)) > 0</if>
+<mapper namespace="com.snapbuy.modules.warehouse.mapper.InventoryRepository">
+    <sql id="stock">
+        select i.*,b.order_id,b.source_type,v.product_id,v.id as product_version_id,v.name as product_name,
+            v.image_url,t.unit_price as purchase_price,(o.first_reward_order_id is not null) as listing_reward_granted
+        from inventory_items i
+        join inventory_batches b on b.id=i.batch_id and b.is_delete=0
+        join inventory_orders o on o.id=b.order_id and o.is_delete=0
+        join trade_details t on t.id=o.trade_id and t.is_delete=0
+        join product_versions v on v.id=t.product_version_id and v.is_delete=0
+        where i.is_delete=0
+    </sql>
+    <select id="details" resultType="com.snapbuy.modules.warehouse.entity.InventoryItem">
+        <include refid="stock"/> and i.id=#{id}
+        <if test="lock">for update</if>
+    </select>
+    <select id="original" resultType="com.snapbuy.modules.warehouse.entity.InventoryItem">
+        <include refid="stock"/> and i.owner_id=#{ownerId} and i.original_batch=#{batchId} for update
+    </select>
+    <select id="findByOwnerIdOrderByCreatedAtDesc" resultType="com.snapbuy.modules.warehouse.entity.InventoryItem">
+        <include refid="stock"/> and i.owner_id=#{ownerId} order by i.received_at desc,i.id desc
+    </select>
+    <select id="findByStatusAndOnlineTrueOrderByListedAtDesc" resultType="com.snapbuy.modules.warehouse.entity.InventoryItem">
+        <include refid="stock"/> and i.status=#{status} and i.online=true and i.quantity>0 order by i.listed_at desc,i.id desc
+    </select>
+    <select id="countByProductId" resultType="long">
+        select count(*) from inventory_items i
+        join inventory_batches b on b.id=i.batch_id and b.is_delete=0
+        join inventory_orders o on o.id=b.order_id and o.is_delete=0
+        join trade_details t on t.id=o.trade_id and t.is_delete=0
+        join product_versions v on v.id=t.product_version_id and v.is_delete=0
+        where i.is_delete=0 and v.product_id=#{productId}
+    </select>
+    <select id="searchMarket" resultType="com.snapbuy.modules.warehouse.entity.InventoryItem">
+        <include refid="stock"/> and i.status = 2 and i.online = true and i.quantity > 0 and i.owner_id != #{buyer}
+        <if test="filter.status != null">and status = #{filter.status}</if>
+        <if test="filter.name != ''">and locate(lower(#{filter.name}), lower(v.name)) > 0</if>
         <if test="filter.minPrice != null">and listing_price >= #{filter.minPrice}</if>
         <if test="filter.maxPrice != null">and listing_price &lt;= #{filter.maxPrice}</if>
         <if test="filter.saleStartFrom != null">and listed_at >= #{filter.saleStartFrom}</if>
         <if test="filter.saleStartTo != null">and listed_at &lt; #{filter.saleStartTo}</if>
-        order by listed_at desc, id desc
+        order by listed_at desc, i.id desc
     </select>
-    <select id="searchWarehouse" resultType="com.snapbuy.dto.Views$WarehouseItem">
-        select i.id, i.owner_id, i.product_id, i.product_name, i.image_url,
-               i.purchase_price, i.listing_price, i.quantity, i.status, i.online,
-               i.created_at, i.listed_at, i.updated_at, s.nickname as seller_nickname, s.phone as seller_phone,
-               o.order_type, i.source_type
+    <insert id="insertBatchRecord">
+        insert into inventory_batches (id, owner_id, order_id, source_type, received_at, created_by, updated_by)
+        values (#{row.batchId}, #{row.ownerId}, #{row.orderId}, #{row.sourceType}, #{row.receivedAt}, #{actor}, #{actor})
+    </insert>
+    <select id="searchWarehouse" resultType="com.snapbuy.common.dto.Views$WarehouseItem">
+        select i.id, i.owner_id, v.product_id, v.name as product_name, v.image_url,
+               t.unit_price as purchase_price, i.listing_price, i.quantity, i.status, i.online,
+               i.received_at as created_at, i.listed_at, i.updated_at, s.nickname as seller_nickname, s.phone as seller_phone,
+               t.order_type, b.source_type
         from inventory_items i
-        left join inventory_orders o on o.id = i.order_id
-        left join user_accounts s on s.id = o.seller_id and o.buyer_id = i.owner_id and s.deleted = false
-        where i.owner_id = #{owner} and i.status != 'REMOVED'
-        <if test="filter.name != ''">and locate(lower(#{filter.name}), lower(i.product_name)) &gt; 0</if>
-        <if test="filter.status != ''">and i.status = #{filter.status}</if>
-        <if test="filter.createdFrom != null">and i.created_at &gt;= #{filter.createdFrom}</if>
-        <if test="filter.createdTo != null">and i.created_at &lt;= #{filter.createdTo}</if>
-        order by i.created_at desc, i.id desc
+        join inventory_batches b on b.id = i.batch_id and b.is_delete = 0
+        join inventory_orders o on o.is_delete = 0 and o.id = b.order_id
+        join trade_details t on t.id=o.trade_id and t.is_delete=0
+        join product_versions v on v.id=t.product_version_id and v.is_delete=0
+        left join inventory_items l on t.order_type=2 and l.id=t.target_id and l.is_delete=0
+        left join user_accounts s on s.is_delete = 0 and s.id = l.owner_id and b.source_type != 3 and o.buyer_id = i.owner_id and s.status != 3
+        where i.is_delete = 0 and i.owner_id = #{owner} and i.status != 3 and (i.quantity &gt; 0 or i.status = 2)
+        <if test="filter.name != ''">and locate(lower(#{filter.name}), lower(v.name)) &gt; 0</if>
+        <if test="filter.status != null">and i.status = #{filter.status}</if>
+        <if test="filter.createdFrom != null">and i.received_at &gt;= #{filter.createdFrom}</if>
+        <if test="filter.createdTo != null">and i.received_at &lt;= #{filter.createdTo}</if>
+        order by i.received_at desc, i.id desc
     </select>
 </mapper>

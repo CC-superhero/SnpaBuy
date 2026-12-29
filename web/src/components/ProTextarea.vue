@@ -7,7 +7,6 @@
 </template>
 <script setup>
 import { ElInput } from 'element-plus'
-import 'element-plus/es/components/input/style/css'
 defineProps({ modelValue: { type: String, default: '' }, label: { type: String, default: '' }, placeholder: { type: String, default: '' } })
 defineEmits(['update:modelValue'])
 </script>

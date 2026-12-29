@@ -2,7 +2,7 @@
   <aside v-if="!mobile" :class="panelClass"><slot /></aside>
   <template v-else>
     <aside :class="[panelClass, 'mobile-nav-rail']" aria-label="快速导航">
-      <ProButton class="nav-handle" aria-label="展开导航" aria-controls="mobile-nav" :aria-expanded="expanded"
+      <ProButton class="button nav-handle" aria-label="展开导航" aria-controls="mobile-nav" :aria-expanded="expanded"
         @click="openDrawer">
         <span aria-hidden="true">☰</span>
       </ProButton>
@@ -11,7 +11,7 @@
     <dialog id="mobile-nav" ref="drawer" class="nav-drawer" aria-label="导航菜单"
       @close="expanded = false" @click.self="drawer.close()">
       <aside :class="panelClass" @click="closeOnSelect">
-        <ProButton class="nav-close" aria-label="收起导航" autofocus>×</ProButton>
+        <ProButton class="button nav-close" aria-label="收起导航" autofocus>×</ProButton>
         <slot />
       </aside>
     </dialog>
@@ -31,7 +31,7 @@ const expanded = ref(false)
 const route = useRoute()
 
 function closeOnSelect(event) {
-  if (event.target.closest('a, button')) drawer.value.close()
+  if (event.target.closest('a, button') && drawer.value?.open) drawer.value.close()
 }
 function openDrawer() {
   if (drawer.value && !drawer.value.open) drawer.value.showModal()

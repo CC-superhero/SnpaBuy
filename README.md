@@ -6,9 +6,29 @@ SnapBuy 是可独立运行的限时抢购系统，分为用户端和管理后台
 
 - Java 17、Spring Boot 3.3.5、MyBatis-Plus 3.5.12、Spring Security、H2 本地开发数据库。
 - Vue 3、Vite、Vue Router、Element Plus。用户界面按手机优先设计，管理后台适配桌面和手机。
-- 使用 MySQL 时可启用 `mysql` profile；默认数据库保存在 `server/snapbuy.mv.db`。
+- 使用 MySQL 时可启用 `mysql` profile；从 server 目录启动时，默认 H2 数据库保存在 `server/snapbuy-v2.mv.db`。
 
 普通读写通过 MyBatis-Plus Mapper 完成，复杂查询和批量成交使用 `server/src/main/resources/mapper` 中的参数化 XML。启动时 `schema.sql` 仅创建缺失的表，已有表的结构变更需单独迁移。
+
+旧库的 `sys_menu` 缺少别名和备注时，升级前执行一次 [upgrade-menu.sql](scripts/sql/upgrade-menu.sql)。新库无需执行。自定义按钮保存后需在角色管理授权，并由业务代码使用列表中的完整权限编号；别名不改变页面路由。
+
+## 手动重建本地测试库
+
+**仅在需要清空测试数据时执行。** 先停止后端并备份，确认选中的是可清空的测试库。脚本会删除并重建 23 张 SnapBuy 表，MySQL 的删表操作无法回滚。禁止用于生产库。
+
+从项目根目录打开 MySQL 客户端，连接目标测试库后执行：
+
+```sql
+SELECT DATABASE();
+```
+
+核对库名后，在同一客户端执行：
+
+```sql
+SOURCE scripts/sql/rebuild.sql
+```
+
+也可以在数据库工具中选中测试库，按 UTF-8 整体执行 [rebuild.sql](scripts/sql/rebuild.sql)。脚本写入下方列出的本地管理员、内置角色、菜单、权限关联及三项业务配置，不插入演示商品。管理员密码以 BCrypt 摘要保存。普通启动不会执行重建脚本，也不会用 YML 覆盖已有管理员。若要按自定义配置初始化，请在新空库上使用正常启动流程。生产环境需先单独执行 `server/src/main/resources/schema.sql` 建表。
 
 ## 本地启动
 
@@ -20,7 +40,7 @@ $env:SNAPBUY_DATA_KEY = [Convert]::ToBase64String([Security.Cryptography.RandomN
 
 这个命令仅在当前终端设置密钥；正式使用时请从安全的密钥存储加载固定密钥。切换旧版本前请停止旧服务并备份数据库；已有明文资料会在首次启动时自动加密。手机号仍以明文保存，用于唯一登录。姓名、地址、银行卡、微信和支付宝收款码、头像地址及身份证号使用 AES-256-GCM 加密；业务接口读取时自动解密。
 
-然后在设置了密钥的同一终端进入 `server` 目录启动后端：
+临时版本默认使用本地测试验证码，无需配置阿里云短信。在设置了资料加密密钥的同一终端执行：
 
 ```powershell
 cd server
@@ -41,10 +61,29 @@ npm run dev
 
 - 管理员手机号：`13800000000`
 - 管理员密码：`SnapBuy@123`
-- 注册验证码：`123456`
+- 本地测试验证码：默认 `123456`，可用 `SNAPBUY_VERIFICATION_CODE` 覆盖。注册页点击“获取验证码”会填入测试码，不发送短信。
 - 管理员邀请码：`SNAPADMIN`
 
 部署时通过 `SNAPBUY_ADMIN_PHONE`、`SNAPBUY_ADMIN_PASSWORD`、`SNAPBUY_JWT_SECRET`、`SNAPBUY_DATA_KEY` 设置管理员、令牌密钥和资料加密密钥。请勿沿用本地演示凭据。
+
+## 业务时区
+
+在 `server/src/main/resources/application.yml` 设置 `snapbuy.time-zone`（环境变量 `SNAPBUY_TIME_ZONE`，默认 `Asia/Shanghai`）。重启后端生效，前端通过响应头 `X-Time-Zone` 读取，无需重新构建。开抢、订单、仓库、日志筛选和每日统计均按此时区解释。数据库连接使用相同的会话时区；选用有夏令时的地区时，MySQL 需已加载相应时区表。
+
+HTTP 日期时间带偏移，例如 `2026-12-29T09:00:00+08:00`。带偏移的输入按实际时刻换算，无偏移的输入按业务时间解释。纯日期、支付倒计时和登录到期毫秒值不变。闲置挂单的 `updatedAt` 请原样回传以保留微秒。诊断日志和到期判定仍使用 UTC。已有业务表保存的是无时区的本地时间，切换业务时区不会自动换算历史记录，存量库须先核对原时区。
+
+## 注册短信
+
+配置在 `server/src/main/resources/application.yml` 的 `snapbuy.sms` 下。默认的 `local` 模式不验证手机号归属。正式部署请设置 `SNAPBUY_SMS_MODE=aliyun` 并重启后端。此模式缺少必填配置时会阻止启动，需要提供：
+
+| 环境变量 | 填写内容 |
+| --- | --- |
+| `ALIBABA_CLOUD_ACCESS_KEY_ID`、`ALIBABA_CLOUD_ACCESS_KEY_SECRET` | 具有阿里云短信 SendSms 权限的访问凭据，仅从运行环境注入 |
+| `SNAPBUY_SMS_SIGN_NAME` | 已审核的短信签名，不带方括号 |
+| `SNAPBUY_SMS_TEMPLATE_CODE` | 已审核的验证码模板编号，如 `SMS_...` |
+| `SNAPBUY_SMS_CODE_PARAM` | 模板中唯一的验证码变量名，例如 `${code}` 填 `code`（默认） |
+
+注册页通过 `POST /api/auth/verification-code` 提交 `{"phone":"手机号"}`。真实模式只返回重发等待秒数。验证码默认 6 位、5 分钟有效，同一手机号 60 秒内不可重发，单实例每分钟最多请求发送 60 次。新码发送成功后旧码失效，校验成功或连续输错 5 次后失效。验证码和限频记录只保存在单实例内存，服务重启后清空。发送失败不会回退到测试码。
 
 ## 需求规则
 

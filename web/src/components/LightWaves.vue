@@ -11,11 +11,11 @@
     </defs>
     <g fill="none" :stroke="'url(#' + gradient + ')'">
       <g class="wave-front">
-        <path v-for="n in front" :key="n"
+        <path v-for="n in 32" :key="n"
           :d="`M-100 365 C190 ${230 + n * 8} 340 ${590 - n * 7} 530 ${210 + n * 3} S830 ${-110 + n * 13} 1100 ${175 - n * 9}`" />
       </g>
       <g class="wave-back">
-        <path v-for="n in back" :key="n"
+        <path v-for="n in 21" :key="n"
           :d="`M-100 255 C220 ${680 - n * 10} 410 ${85 + n * 11} 600 ${267 - n * 6} S870 ${525 + n * 9} 1100 ${95 - n * 4}`" />
       </g>
     </g>
@@ -25,8 +25,5 @@
 <script setup>
 import { useId } from 'vue'
 
-const { compact } = defineProps({ compact: Boolean })
-const front = compact ? Array.from({ length: 16 }, (_, i) => 2 * i + 1) : 32
-const back = compact ? Array.from({ length: 11 }, (_, i) => 2 * i + 1) : 21
 const gradient = useId()
 </script>
