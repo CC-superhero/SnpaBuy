@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <springProperty name="env" source="snapbuy.environment" defaultValue="local"/>
+    <springProperty name="folder" source="snapbuy.diagnostics.directory" defaultValue="./.snapbuy-log"/>
+    <property name="format" value="%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level snapbuy ${env} [%thread] %logger{40} traceId=%X{traceId:-system} %msg%n%nopex"/>
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder><charset>UTF-8</charset><pattern>${format}</pattern></encoder>
+    </appender>
+    <springProfile name="test | prod">
+
+        <appender name="app" class="ch.qos.logback.core.rolling.RollingFileAppender">
+            <file>${folder}/${env}/app.log</file>
+            <filter class="ch.qos.logback.classic.filter.LevelFilter">
+                <level>ERROR</level><onMatch>DENY</onMatch><onMismatch>ACCEPT</onMismatch>
+            </filter>
+            <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+                <fileNamePattern>${folder}/${env}/app.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+                <maxFileSize>100MB</maxFileSize><maxHistory>7</maxHistory><totalSizeCap>2GB</totalSizeCap>
+            </rollingPolicy>
+            <encoder><charset>UTF-8</charset><pattern>${format}</pattern></encoder>
+        </appender>
+
+        <appender name="error" class="ch.qos.logback.core.rolling.RollingFileAppender">
+            <file>${folder}/${env}/error.log</file>
+            <filter class="ch.qos.logback.classic.filter.LevelFilter">
+                <level>ERROR</level><onMatch>ACCEPT</onMatch><onMismatch>DENY</onMismatch>
+            </filter>
+            <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+                <fileNamePattern>${folder}/${env}/error.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+                <maxFileSize>100MB</maxFileSize><maxHistory>7</maxHistory><totalSizeCap>2GB</totalSizeCap>
+            </rollingPolicy>
+            <encoder><charset>UTF-8</charset><pattern>${format}</pattern></encoder>
+        </appender>
+
+        <root level="INFO">
+            <appender-ref ref="CONSOLE"/><appender-ref ref="app"/><appender-ref ref="error"/>
+        </root>
+    </springProfile>
+    <springProfile name="!test &amp; !prod">
+        <root level="INFO"><appender-ref ref="CONSOLE"/></root>
+    </springProfile>
+</configuration>

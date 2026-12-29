@@ -1,9 +1,15 @@
 import { createApp } from 'vue'
+import { ElLoading } from 'element-plus'
 import App from './App.vue'
-import router from './router'
-import 'element-plus/theme-chalk/base.css'
-import './assets/styles.css'
-import './assets/controls.css'
-import './assets/effects.css'
+import pinia from '@/store'
+import router from '@/router'
+import '@/permission'
+import 'element-plus/dist/index.css'
+import '@/assets/styles.css'
+import '@/assets/controls.css'
+import '@/assets/effects.css'
+import '@/assets/styles/user.css'
+import '@/assets/styles/admin.css'
+import '@/assets/styles/interaction.css'
 
-createApp(App).use(router).mount('#app')
+createApp(App).directive('loading', ElLoading.directive).use(pinia).use(router).mount('#app')

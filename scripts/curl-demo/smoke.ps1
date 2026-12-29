@@ -12,7 +12,7 @@ $admin = $adminLogin.data.user
 $adminImage = curl.exe --fail-with-body --silent --show-error -X POST "$baseUrl/admin/products/image" -H "Authorization: Bearer $($adminLogin.data.token)" -F "file=@$imagePath;type=image/png" | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0 -or $adminImage.code -ne 0) { throw 'Admin image upload failed.' }
 $starts = (Get-Date).AddMinutes(-2).ToString('yyyy-MM-ddTHH:mm:ss')
-$newProduct = Post-Json "$baseUrl/admin/products/create" @{ name = 'Smoke Test Limited Item'; imageUrl = $adminImage.data.url; description = 'Created by local API smoke flow'; price = 1500; quantity = 3; saleStartAt = $starts; online = $true } $adminHeaders
+$newProduct = Post-Json "$baseUrl/admin/products/create" @{ name = 'Smoke Test Limited Item'; imageUrl = $adminImage.data.url; description = 'Created by local API smoke flow'; price = 1500; quantity = 3; saleStartAt = $starts; online = 1 } $adminHeaders
 $productId = $newProduct.data.id
 
 $phoneA = '139' + (Get-Random -Minimum 10000000 -Maximum 99999999)
@@ -28,8 +28,8 @@ if ([decimal]$purchase.data.simulatedPayable -ne [decimal]1479) { throw "Unexpec
 $purchasedInventory = (Post-Json "$baseUrl/user/warehouse" @{} $headersA).data.items | Where-Object { $_.productId -eq $productId } | Select-Object -First 1
 if (-not $purchasedInventory) { throw 'Flash purchase did not create an inventory item.' }
 if ($purchasedInventory.imageUrl -ne $adminImage.data.url) { throw 'Purchased inventory lost the uploaded image.' }
-Post-Json "$baseUrl/admin/inventory/list" @{ id = $purchasedInventory.id } $adminHeaders | Out-Null
-$marketItem = (Post-Json "$baseUrl/market" @{} $adminHeaders).data | Where-Object { $_.id -eq $purchasedInventory.id } | Select-Object -First 1
+$listing = (Post-Json "$baseUrl/admin/inventory/list" @{ id = $purchasedInventory.id } $adminHeaders).data
+$marketItem = (Post-Json "$baseUrl/market" @{} $adminHeaders).data | Where-Object { $_.id -eq $listing.id } | Select-Object -First 1
 if (-not $marketItem) { throw 'Listing did not appear in the marketplace.' }
 
 $phoneB = '139' + (Get-Random -Minimum 10000000 -Maximum 99999999)
@@ -44,15 +44,15 @@ if ($buyerInventory.imageUrl -ne $adminImage.data.url) { throw 'Resale inventory
 
 Post-Json "$baseUrl/admin/inventory/quantity" @{ id = $buyerInventory.id; data = @{ quantity = 2; reason = 'Smoke flow partial transfer' } } $adminHeaders | Out-Null
 Post-Json "$baseUrl/admin/inventory/transfer" @{ id = $buyerInventory.id; data = @{ targetUserId = $memberA.data.user.id; quantity = 1; reason = 'Smoke flow transfer' } } $adminHeaders | Out-Null
-$movedItem = (Post-Json "$baseUrl/admin/users/inventory" @{ id = $memberA.data.user.id } $adminHeaders).data | Where-Object { $_.productId -eq $productId -and $_.status -eq 'OWNED' } | Select-Object -First 1
-Post-Json "$baseUrl/admin/inventory/list" @{ id = $movedItem.id } $adminHeaders | Out-Null
-Post-Json "$baseUrl/admin/inventory/unlist" @{ id = $movedItem.id } $adminHeaders | Out-Null
+$movedItem = (Post-Json "$baseUrl/admin/users/inventory" @{ id = $memberA.data.user.id } $adminHeaders).data | Where-Object { $_.productId -eq $productId -and $_.status -eq 1 } | Select-Object -First 1
+$movedListing = (Post-Json "$baseUrl/admin/inventory/list" @{ id = $movedItem.id } $adminHeaders).data
+Post-Json "$baseUrl/admin/inventory/unlist" @{ id = $movedListing.id } $adminHeaders | Out-Null
 Post-Json "$baseUrl/admin/inventory/delete" @{ id = $movedItem.id } $adminHeaders | Out-Null
 
 $settings = (Post-Json "$baseUrl/admin/settings" @{} $adminHeaders).data
 Post-Json "$baseUrl/admin/settings/update" $settings $adminHeaders | Out-Null
-Post-Json "$baseUrl/admin/products/online" @{ id = $productId; data = $false } $adminHeaders | Out-Null
-Post-Json "$baseUrl/admin/products/online" @{ id = $productId; data = $true } $adminHeaders | Out-Null
+Post-Json "$baseUrl/admin/products/online" @{ id = $productId; data = 0 } $adminHeaders | Out-Null
+Post-Json "$baseUrl/admin/products/online" @{ id = $productId; data = 1 } $adminHeaders | Out-Null
 $adminUsers = Post-Json "$baseUrl/admin/users" @{ phone = $phoneA } $adminHeaders
 $invited = Post-Json "$baseUrl/admin/users" @{ inviterId = $memberA.data.user.id } $adminHeaders
 $messagesA = Post-Json "$baseUrl/user/messages" @{} $headersA

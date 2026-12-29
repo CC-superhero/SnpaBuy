@@ -34,8 +34,6 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { ElButton, ElDialog, ElIcon } from 'element-plus'
 import { FullScreen, Picture, RefreshLeft, RefreshRight, ZoomIn, ZoomOut } from '@element-plus/icons-vue'
-import 'element-plus/es/components/button/style/css'
-import 'element-plus/es/components/dialog/style/css'
 
 defineProps({ src: { type: String, required: true }, name: String })
 defineEmits(['close'])

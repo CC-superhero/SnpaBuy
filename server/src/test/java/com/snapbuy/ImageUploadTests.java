@@ -1,10 +1,10 @@
 package com.snapbuy;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.snapbuy.dto.AuthDtos;
-import com.snapbuy.entity.InventoryItem;
-import com.snapbuy.repository.InventoryRepository;
-import com.snapbuy.service.AuthService;
+import com.snapbuy.modules.auth.dto.AuthDtos;
+import com.snapbuy.modules.warehouse.entity.InventoryItem;
+import com.snapbuy.modules.warehouse.mapper.InventoryRepository;
+import com.snapbuy.modules.auth.service.AuthService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -44,6 +44,7 @@ class ImageUploadTests {
     @Autowired MockMvc mvc;
     @Autowired AuthService auth;
     @Autowired InventoryRepository inventory;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
     @Autowired ObjectMapper json;
 
     private MockHttpServletRequestBuilder privateImage(String id, String url) throws Exception {
@@ -185,8 +186,11 @@ class ImageUploadTests {
     void ordinaryUsersCannotUploadImagesForInventoryListings() throws Exception {
         var owner = register("13992222222");
         InventoryItem item = new InventoryItem();
+        item.setOrderId(InventoryFixture.order(jdbc, owner.user().id()));
+        item.setSourceType(com.snapbuy.core.Codes.Origin.FLASH_SALE);
         item.setOwnerId(owner.user().id()); item.setProductName("测试商品"); item.setPurchasePrice(new BigDecimal("100"));
         item = inventory.save(item);
+        String image = inventory.findById(item.getId()).orElseThrow().getImageUrl();
 
         mvc.perform(multipart("/api/user/inventory/" + item.getId() + "/image").file(png())
                         .header("Authorization", "Bearer " + owner.token()))
@@ -195,7 +199,7 @@ class ImageUploadTests {
                         .header("Authorization", "Bearer " + owner.token())
                         .contentType("application/json").content("{\"price\":120,\"rewardType\":\"POINTS\"}"))
                 .andExpect(status().isNotFound());
-        assertThat(inventory.findById(item.getId()).orElseThrow().getImageUrl()).isNull();
+        assertThat(inventory.findById(item.getId()).orElseThrow().getImageUrl()).isEqualTo(image);
     }
 
     @Test

@@ -50,25 +50,20 @@
   .hero-copy { padding-right: 14px; }
 }
 .spotlight-card { position: relative; }
-.metric-card:nth-child(2) .metric-icon { color: #008975; background: #dafaf2; }
-.metric-card:nth-child(3) .metric-icon { color: #7542de; background: #f2eaff; }
 
 @media (prefers-reduced-motion: no-preference) {
   .hero h1 span { animation: title-glint 3s ease-out; }
   .hero-copy h1 { animation: focus-in .58s ease-out; }
   .product-card img { transition: transform .45s cubic-bezier(.2,.7,.3,1); }
   .spotlight-card { transition: border-color .25s, box-shadow .25s, transform .25s; }
-  .side-nav nav a, .admin-nav button { transition: color .2s, background-color .2s, box-shadow .2s; }
-  .side-nav-icon, .admin-nav-icon { transition: transform .22s ease; }
 }
 @media (min-width: 781px) and (prefers-reduced-motion: no-preference) {
-  .hero .light-waves, .auth-visual .light-waves { animation: ribbon-flow 12s ease-in-out infinite alternate; }
-  .hero.is-offscreen .light-waves, .auth-page:focus-within .light-waves { animation-play-state: paused; }
+  .auth-visual .light-waves { animation: ribbon-flow 12s ease-in-out infinite alternate; }
+  .auth-page:focus-within .light-waves { animation-play-state: paused; }
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .product-card:hover img { transform: scale(1.045); }
   .spotlight-card:hover { border-color: #afcffc; box-shadow: 0 8px 26px #173d8512; }
-  .side-nav a:hover .side-nav-icon, .admin-nav button:hover .admin-nav-icon { transform: scale(1.18) rotate(-10deg); }
 }
 @keyframes ribbon-flow {
   from { transform: scale(1.06) translateY(-4%) skewY(-5deg); }
@@ -80,7 +75,6 @@
   .auth-visual .light-waves { height: 100%; top: 0; left: -14%; opacity: .6; }
   .auth-visual-copy { margin: 22px 0 0; }
   .hero-copy { min-width: 0; }
-  .hero .light-waves { opacity: .6; }
 }
 @media (prefers-reduced-motion: reduce) {
   .product-card, .button { transition: none; }

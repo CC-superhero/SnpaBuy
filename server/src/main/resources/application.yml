@@ -1,12 +1,23 @@
 server:
   port: ${SERVER_PORT:8080}
 spring:
+  data:
+    redis:
+      host: ${SNAPBUY_REDIS_HOST:localhost}
+      port: ${SNAPBUY_REDIS_PORT:6379}
+      username: ${SNAPBUY_REDIS_USERNAME:}
+      password: ${SNAPBUY_REDIS_PASSWORD:}
+      database: ${SNAPBUY_REDIS_DATABASE:0}
+      connect-timeout: 500ms
+      timeout: 500ms
+      repositories:
+        enabled: false
   servlet:
     multipart:
       max-file-size: 10MB
       max-request-size: 31MB
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:h2:file:./snapbuy;MODE=MySQL;DB_CLOSE_ON_EXIT=FALSE}
+    url: ${SPRING_DATASOURCE_URL:jdbc:h2:file:./snapbuy-v2;MODE=MySQL;DB_CLOSE_ON_EXIT=FALSE}
     username: ${SPRING_DATASOURCE_USERNAME:sa}
     password: ${SPRING_DATASOURCE_PASSWORD:}
     driver-class-name: ${SPRING_DATASOURCE_DRIVER:org.h2.Driver}
@@ -19,11 +30,51 @@ spring:
       enabled: true
       path: /h2-console
 snapbuy:
+  # 业务日界线、数据库连接与两端页面共用；使用 IANA 时区名。
+  time-zone: ${SNAPBUY_TIME_ZONE:Asia/Shanghai}
+  spending:
+    write: ${SNAPBUY_SPENDING_WRITE:false}
+    read: ${SNAPBUY_SPENDING_READ:false}
+  environment: local
+  diagnostics:
+    directory: ${SNAPBUY_LOG_DIRECTORY:./.snapbuy-log}
+    batch: 200
+    slow-ms: 500
+    sample-rate: 0.02
+    api-days: 7
+    business-days: 90
+    error-days: 30
+  id:
+    datacenter: ${SNAPBUY_ID_DATACENTER:0}
+    worker: ${SNAPBUY_ID_WORKER:0}
+    directory: ${SNAPBUY_ID_DIRECTORY:./.snapbuy-id}
+  redis:
+    enabled: ${SNAPBUY_REDIS_ENABLED:true}
+    prefix: ${SNAPBUY_REDIS_PREFIX:snapbuy-${snapbuy.environment}}
   upload-dir: ${SNAPBUY_UPLOAD_DIR:./uploads}
-  data-key: ${SNAPBUY_DATA_KEY:}
-  verification-code: ${SNAPBUY_VERIFICATION_CODE:123456}
+  data-key: ${SNAPBUY_DATA_KEY:xK6uHEKzPmF2vYr84f8DEB7//IHAZPQXKcQQmNhW+FY=}
+  sms:
+    # 临时测试默认 local，不发送短信；正式部署请显式设置 SNAPBUY_SMS_MODE=aliyun
+    mode: ${SNAPBUY_SMS_MODE:local}
+    local-code: "${SNAPBUY_VERIFICATION_CODE:123456}"
+    code-length: 6
+    ttl-seconds: 300
+    resend-seconds: 60
+    max-attempts: 5
+    max-sends-per-minute: 60 # 单实例所有手机号合计
+    aliyun:
+      endpoint: dysmsapi.aliyuncs.com
+      access-key-id: ${ALIBABA_CLOUD_ACCESS_KEY_ID:}
+      access-key-secret: ${ALIBABA_CLOUD_ACCESS_KEY_SECRET:}
+      sign-name: ${SNAPBUY_SMS_SIGN_NAME:}
+      template-code: ${SNAPBUY_SMS_TEMPLATE_CODE:}
+      code-param: ${SNAPBUY_SMS_CODE_PARAM:code}
   jwt-secret: ${SNAPBUY_JWT_SECRET:local-development-secret-change-before-deployment-928374}
-  token-hours: 12
+  session:
+    login-per-account: 10
+    login-per-ip: 120
+    access-minutes: 15
+    refresh-hours: 12
   admin:
     phone: ${SNAPBUY_ADMIN_PHONE:13800000000}
     password: ${SNAPBUY_ADMIN_PASSWORD:SnapBuy@123}

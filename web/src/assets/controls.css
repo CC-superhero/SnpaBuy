@@ -1,6 +1,6 @@
 body, dialog { cursor: default; caret-color: transparent; }
 .field-control:enabled { cursor: text; caret-color: auto; }
-a[href], button, summary, input[type="checkbox"], .image-upload-button, .field-control[type="date"] { cursor: pointer; }
+a[href], button, summary, input[type="checkbox"], .field-control[type="date"] { cursor: pointer; }
 .pro-select-field {
   display: grid;
   gap: 7px;
@@ -153,32 +153,10 @@ body:has(> .image-preview-host) { scrollbar-gutter: stable; overflow: hidden; }
 
 .pro-loading { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 220px; background: #ffffffd6; color: #2563eb; font-size: 14px; font-weight: 700; }
 .loading-spinner { width: 22px; height: 22px; --el-loading-spinner-size: 22px; }
-
-.heat-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 16px 0; }
-.heat-panel { min-width: 0; overflow: hidden; padding: 16px; }
-.heat-panel .admin-panel-head { align-items: flex-start; }
-.heat-panel .admin-panel-head h2 { font-size: 16px; }
-.heat-panel .admin-panel-head p { color: var(--muted); font-size: 12px; }
-.heat-panel .admin-panel-head > strong { color: var(--accent-dark); font-size: 25px; }
-.heat-panel .admin-panel-head small { color: var(--muted); font-size: 11px; font-weight: 600; }
-.heat-grid { display: grid; grid-template-columns: 34px repeat(8, minmax(22px, 1fr)); gap: 4px; align-items: center; }
-.heat-grid > span { color: var(--muted); font-size: 10px; text-align: center; }
-.heat-grid .heat-day { text-align: right; padding-right: 4px; }
-.heat-grid button { aspect-ratio: 1; min-width: 0; padding: 0; border: 1px solid #dfe7f0; border-radius: 4px; color: #294867; background: #f1f5f9; cursor: help; font-size: 9px; }
-.heat-grid button:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
-.heat-0 { background: #f1f5f9 !important; }
-.heat-1 { background: #d9efff !important; }
-.heat-2 { background: #9bd4ff !important; }
-.heat-3 { background: #63aff2 !important; color: #082e5b !important; }
-.heat-4 { background: #2563eb !important; color: #fff !important; }
-.heat-panel footer { display: flex; justify-content: space-between; gap: 8px; min-height: 20px; margin-top: 10px; color: var(--muted); font-size: 10px; }
-.heat-key { display: inline-flex; align-items: center; gap: 3px; }
-.heat-key i { width: 10px; height: 10px; border-radius: 2px; }
 .log-summary { display: block; min-width: 210px; max-width: 440px; white-space: normal; overflow-wrap: anywhere; line-height: 1.55; }
 .log-detail > p { overflow-wrap: anywhere; line-height: 1.7; }
 .admin-topbar .avatar { flex: 0 0 auto; }
-@media (max-width: 760px) { .heat-panels { grid-template-columns: 1fr; } .heat-panel .admin-panel-head h2 { font-size: 15px; } }
-@media (max-width: 560px) { .heat-grid { gap: 3px; grid-template-columns: 32px repeat(8, minmax(18px, 1fr)); } .heat-grid button { font-size: 8px; } .profile-toolbar { align-items: flex-start; flex-direction: column; } }
+@media (max-width: 560px) { .profile-toolbar { align-items: flex-start; flex-direction: column; } }
 
 .admin-panel-toolbar {
   display: flex;
@@ -271,20 +249,8 @@ body:has(> .image-preview-host) { scrollbar-gutter: stable; overflow: hidden; }
 .account-options .invite-option { padding: 8px 10px; justify-content: space-between; color: var(--accent); border-bottom: 1px solid var(--line); }
 .invite-option span { display: grid; gap: 4px; color: var(--ink); text-align: left; }
 @media (max-width: 650px) {
-  .top-bar { gap: 6px; padding: 10px 12px; }
-  .top-bar .profile-pill { gap: 6px; }
-  .top-bar .profile-meta { display: grid; }
-  .top-bar .profile-meta strong, .top-bar .eyebrow { display: none; }
   .account-menu .profile-pill { font-size: 12px; }
 }
-@media (max-width: 420px) {
-  .top-bar .account-menu .profile-pill span { display: none; }
-  .top-bar .account-menu .profile-pill { padding: 10px 5px; }
-  .top-bar h1 { font-size: 16px; }
-}
-
-.inventory-info .pro-table td:last-child { white-space: normal; overflow-wrap: anywhere; }
-.inventory-info .pro-table td:first-child { width: 30%; font-weight: 600; }
 
 .pro-table .table-detail-link { max-width: 100%; padding: 0; min-height: 0; background: transparent; color: var(--accent-dark); font-size: 14px; text-align: left; justify-content: flex-start; line-height: 1.5; }
 .pro-table .table-detail-link > span { display: block; min-width: 0; overflow-wrap: anywhere; word-break: normal; }

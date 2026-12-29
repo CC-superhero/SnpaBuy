@@ -12,7 +12,7 @@ const jar = path.resolve('target/snapbuy-server-1.0.0.jar')
 const dist = path.resolve('dist')
 const key = randomBytes(32).toString('base64')
 const portal = path.resolve(__dirname, '../curl-demo/smoke.ps1')
-const env = { ...process.env, SNAPBUY_DATA_KEY: key, SNAPBUY_UPLOAD_DIR: 'uploads',
+const env = { ...process.env, SNAPBUY_DATA_KEY: key, SNAPBUY_UPLOAD_DIR: 'uploads', SNAPBUY_SMS_MODE: 'local',
   SPRING_DATASOURCE_URL: 'jdbc:h2:file:./qa;MODE=MySQL;DB_CLOSE_ON_EXIT=FALSE' }
 let base, service
 async function start() {

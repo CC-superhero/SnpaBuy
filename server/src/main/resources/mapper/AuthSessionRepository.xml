@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.snapbuy.modules.auth.mapper.AuthSessionRepository">
+    <select id="active" resultType="string">
+        select user_id from auth_session
+        where access_digest = #{digest} and is_delete = 0 and revoked_at is null and access_expires_at > #{now}
+    </select>
+    <update id="rotate">
+        update auth_session set access_digest = #{row.accessDigest}, refresh_digest = #{row.refreshDigest},
+            access_expires_at = #{row.accessExpiresAt}, revision = revision + 1,
+            updated_by = #{row.userId}, updated_at = current_timestamp(6)
+        where id = #{row.id} and refresh_digest = #{old} and revision = #{row.revision}
+            and is_delete = 0 and revoked_at is null and refresh_expires_at > #{now}
+    </update>
+    <update id="revoke">
+        update auth_session set revoked_at = current_timestamp(6), updated_at = current_timestamp(6),
+            updated_by = #{actor}, revision = revision + 1
+        where is_delete = 0 and user_id = #{user} and revoked_at is null
+        <if test="digest != null">and access_digest = #{digest}</if>
+    </update>
+</mapper>

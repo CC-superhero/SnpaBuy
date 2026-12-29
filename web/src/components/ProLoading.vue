@@ -7,6 +7,5 @@
 
 <script setup>
 import { ElLoading } from 'element-plus'
-import 'element-plus/es/components/loading/style/css'
 const vLoading = ElLoading.directive
 </script>

@@ -16,3 +16,6 @@ web/dist/
 # Local deployment notes and raw QA artifacts
 /docs/deployment-20261222.md
 /docs/QA-*/evidence/
+.snapbuy-id/
+
+.snapbuy-log/

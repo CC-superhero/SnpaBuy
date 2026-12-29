@@ -1,0 +1,111 @@
+/* 与若依 AppMain 一致，只切换路由内容，导航保持在原位。 */
+.fade-transform-leave-active,
+.data-list-wrap[aria-busy="false"] .el-loading-mask { pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  /* out-in 要等旧页退场才会挂载新页并发起查询，退场保持短促。 */
+  .fade-transform-leave-active { transition: opacity 60ms ease-out, transform 60ms ease-out; }
+  .fade-transform-enter-active { transition: opacity 160ms ease-out, transform 160ms ease-out; }
+  .fade-transform-enter-from { opacity: 0; transform: translateX(-24px); }
+  .fade-transform-leave-to { opacity: 0; transform: translateX(12px); }
+}
+.admin-layout, .horizontal-user-layout { overflow-x: clip; }
+.admin-main, .content-area.user-main { overflow-x: clip; }
+
+.user-load-hint {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  pointer-events: none;
+  padding: 5px 14px;
+  border-radius: 16px;
+  background: #303133;
+  color: white;
+  font-size: 13px;
+}
+
+.auth-screen {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 24px 14px;
+  background: #edf3fa url('../login-background.jpg') center / cover fixed;
+}
+.auth-card {
+  width: min(400px, 100%);
+  min-width: 0;
+  padding: 25px;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 8px 32px #10244b20;
+}
+.auth-card h1 { margin: 0 0 26px; color: #535963; text-align: center; font-size: 20px; }
+.auth-card .auth-switch { color: #606266; font-size: 14px; text-align: right; }
+.auth-card .auth-switch a, .auth-card summary { color: var(--el-color-primary); font-weight: 400; }
+.auth-card .auth-switch a:hover { text-decoration: underline; }
+.auth-card .el-alert { margin-bottom: 12px; }
+.auth-card .el-input__prefix { font-size: 16px; }
+.register-card { width: min(496px, 100%); }
+.register-card .auth-fields { gap: 18px; }
+.register-card .optional-fields { min-width: 0; font-size: 14px; }
+.register-card .optional-grid { margin-top: 16px; }
+.register-card .auth-row { gap: 18px; }
+.register-card .el-alert { margin: 0; }
+.register-card .field-label::after { content: ' *'; color: var(--el-color-danger); }
+.register-card .optional-grid .field-label::after { content: none; }
+
+.field-wrap.el-form-item { display: block; margin-bottom: 7px; }
+.field-wrap .el-form-item__content { display: block; min-width: 0; line-height: 1.45; }
+.field-wrap .field-label { display: block; font-weight: 500; font-size: 14px; color: #606266; }
+.field-wrap .el-form-item__content > .field-label { margin-bottom: 6px; }
+.field-wrap .field-label em { color: var(--el-color-danger); }
+.field-wrap .el-input__wrapper, .field-wrap .el-select__wrapper { border-radius: var(--el-border-radius-base); }
+.field-wrap .el-input.field-control, .field-wrap .el-select__wrapper { height: 32px; min-height: 32px; font-size: 14px; }
+.login-card .field-wrap.el-form-item { margin-bottom: 0; }
+.login-card .field-label { color: #d2e0f3; font-size: 13px; font-weight: 700; }
+.login-card .is-required .field-label::after { content: ' *'; color: var(--accent); }
+.login-card .field-wrap .el-input.field-control { height: 44px; }
+.login-card .el-input__wrapper { border-radius: 8px; }
+.login-card .field-wrap .el-form-item__error { padding-top: 1px; line-height: 1.1; }
+.register-card .field-wrap.el-form-item { margin-bottom: 0; }
+.auth-card .field-wrap .el-input.field-control { height: 40px; }
+.auth-card .field-wrap .el-input__wrapper { padding-inline: 12px; }
+.field-wrap .el-form-item__error { line-height: 1.2; }
+.button-primary { --el-button-hover-text-color: white; --el-button-active-text-color: white; }
+.user-home-hero .hero-browse { background: transparent; }
+.user-home-hero .hero-browse:hover { background: #ffffff16; color: white; }
+.pro-button:active:not(.is-disabled, .is-loading) { transform: translateY(1px); }
+.message-card .pro-button { justify-self: end; }
+.product-card-bottom { flex-wrap: wrap; }
+.pro-table .el-table__body .cell { overflow-wrap: anywhere; }
+.modal-panel .el-dialog__header { background: white; }
+.el-dialog.modal-panel { border-radius: 6px; }
+.modal-panel .el-dialog__title { font-weight: 500; }
+.admin-modal-actions .pro-button { min-width: 76px; }
+.admin-panel, .storefront-filters, .data-list-wrap { border-radius: 5px; background: white; box-shadow: none; }
+.admin-panel .data-list-wrap { padding: 0; border: 0; }
+.data-actions { justify-content: center; }
+.pro-table.el-table { --el-table-header-bg-color: #f8f8f9; --el-table-header-text-color: #515a6e; }
+.pro-table .data-list-image { margin: auto; }
+/* 树表的默认下标会包含收起的子项；序号只计算当前显示的行。 */
+.pro-table .el-table__body { counter-reset: tree-row; }
+.pro-table .tree-row-number::before { counter-increment: tree-row; content: counter(tree-row); }
+.right-toolbar { display: flex; justify-content: flex-end; gap: 10px; margin: 0 0 10px; }
+.right-toolbar .el-button { margin: 0; }
+.column-options { display: grid; max-height: min(340px, 60vh); overflow-y: auto; }
+.column-options .el-checkbox { margin-right: 0; }
+.data-pagination.el-pagination { flex-shrink: 0; justify-content: flex-end; margin-block: 16px 4px; }
+.data-pagination input { caret-color: auto; }
+.storefront-results > .data-pagination { padding: 10px; background: white; border-radius: 4px; }
+@media (max-width: 650px) {
+  .auth-page .auth-form-wrap { margin-top: 12px; }
+}
+@media (max-width: 780px) {
+  .auth-card { padding: 22px 18px; }
+  .storefront-filters .field-wrap .field-label { font-size: 12px; }
+  .field-wrap .el-input.field-control, .field-wrap .el-select__wrapper { min-height: 38px; }
+  .data-pagination.el-pagination { justify-content: center; }
+  .data-pagination .el-pagination__jump { display: none; }
+}

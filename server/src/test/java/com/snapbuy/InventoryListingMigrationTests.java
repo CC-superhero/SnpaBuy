@@ -1,10 +1,11 @@
 package com.snapbuy;
 
-import com.snapbuy.entity.InventoryItem;
-import com.snapbuy.repository.BusinessConfigRepository;
-import com.snapbuy.repository.InventoryRepository;
-import com.snapbuy.service.DataInitializer;
-import com.snapbuy.service.InventoryOrderMigration;
+import com.snapbuy.core.Codes.*;
+
+import com.snapbuy.modules.warehouse.entity.InventoryItem;
+import com.snapbuy.modules.operation.mapper.BusinessConfigRepository;
+import com.snapbuy.modules.warehouse.mapper.InventoryRepository;
+import com.snapbuy.core.bootstrap.DataInitializer;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -27,60 +28,53 @@ class InventoryListingMigrationTests {
     @Autowired InventoryRepository inventory;
     @Autowired BusinessConfigRepository configs;
     @Autowired DataInitializer initializer;
-    @Autowired InventoryOrderMigration migration;
     @Autowired JdbcTemplate jdbc;
 
     @Test
-    void upgradesOldInventoryAndPreservesRecordedTransfersOnRestart() throws Exception {
-        jdbc.execute("alter table inventory_items drop column source_type");
-        jdbc.update("""
-                insert into inventory_orders (id, order_type, buyer_id, inventory_id, product_name, quantity,
-                    amount, points_discount, coupon_discount, simulated_paid, created_at)
-                values (501, 'FLASH_SALE', 901, 601, '耳机', 2, 20, 0, 0, 20, current_timestamp)
-                """);
-        jdbc.update("""
-                insert into inventory_items (id, owner_id, order_id, product_name, purchase_price, quantity,
-                    status, online, created_at)
-                values (601, 901, 501, '耳机', 10, 1, 'OWNED', false, current_timestamp),
-                       (602, 902, 501, '耳机', 10, 1, 'OWNED', false, current_timestamp)
-                """);
-        migration.run(null);
-        assertThat(inventory.selectById(601L).getSourceType()).isEqualTo("FLASH_SALE");
-        assertThat(inventory.selectById(602L).getSourceType()).isEqualTo("TRANSFER");
-        jdbc.update("update inventory_items set owner_id = 901 where id = 602");
-        migration.run(null);
-        assertThat(inventory.selectById(602L).getSourceType()).isEqualTo("TRANSFER");
+    void refusesCrossProductVersion() {
+        var product = jdbc.queryForMap("select id,current_version_id from products limit 1");
+        var other = jdbc.queryForObject("select id from products where id<>? limit 1",String.class,product.get("ID"));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                jdbc.update("update products set current_version_id=? where id=?",product.get("CURRENT_VERSION_ID"),other))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
     }
 
     @Test
-    void startupReturnsPreviouslyListedItemsToTheirOwners() {
+    void restartPreservesListingsAndAdminChanges() {
+        String orderId = InventoryFixture.order(jdbc, "9876");
         InventoryItem item = new InventoryItem();
-        item.setOwnerId(9876L);
+        item.setOrderId(orderId);
+        item.setSourceType(Origin.TRANSFER);
+        item.setOwnerId("9876");
         item.setProductName("旧上架商品");
         item.setPurchasePrice(new BigDecimal("100.00"));
+        item = inventory.save(item);
+        String batch = item.getBatchId();
+        item.setId(null);
         item.setListingPrice(new BigDecimal("120.00"));
-        item.setStatus("LISTED");
+        item.setStatus(StockState.LISTED);
         item.setListedAt(LocalDateTime.now());
         item.setOnline(false);
         item = inventory.save(item);
-        configs.deleteById("legacyUserListingsReturned");
 
         initializer.run();
 
         InventoryItem returned = inventory.findById(item.getId()).orElseThrow();
-        assertThat(returned.getOwnerId()).isEqualTo(9876L);
-        assertThat(returned.getStatus()).isEqualTo("OWNED");
-        assertThat(returned.getListingPrice()).isNull();
-        assertThat(returned.getListedAt()).isNull();
-        assertThat(returned.isOnline()).isTrue();
+        assertThat(returned.getSourceType()).isEqualTo(Origin.TRANSFER);
+        assertThat(returned.getOwnerId()).isEqualTo("9876");
+        assertThat(returned.getBatchId()).isEqualTo(batch);
+        assertThat(returned.getStatus()).isEqualTo(StockState.LISTED);
+        assertThat(returned.getListingPrice()).isEqualByComparingTo("120.00");
+        assertThat(returned.getListedAt()).isNotNull();
+        assertThat(returned.isOnline()).isFalse();
 
-        returned.setStatus("LISTED");
+        returned.setStatus(StockState.LISTED);
         returned.setListingPrice(new BigDecimal("130.00"));
         inventory.save(returned);
         initializer.run();
 
         InventoryItem administratorListing = inventory.findById(item.getId()).orElseThrow();
-        assertThat(administratorListing.getStatus()).isEqualTo("LISTED");
+        assertThat(administratorListing.getStatus()).isEqualTo(StockState.LISTED);
         assertThat(administratorListing.getListingPrice()).isEqualByComparingTo("130.00");
     }
 }

@@ -1,6 +1,6 @@
 package com.snapbuy;
 
-import com.snapbuy.service.AuthService;
+import com.snapbuy.modules.auth.service.AuthService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -29,7 +29,7 @@ class LegacyDatabaseMigrationTests {
             String stored = jdbc.queryForObject("select " + column + " from user_accounts where id = 9001", String.class);
             assertThat(stored).startsWith("sb:v1:");
         }
-        var user = auth.me(9001L);
+        var user = auth.me("9001");
         assertThat(user.fullName()).isEqualTo("旧姓名");
         assertThat(user.address()).isEqualTo("旧地址");
         assertThat(user.bankCard()).isEqualTo("旧银行卡");

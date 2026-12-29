@@ -1,23 +1,50 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.snapbuy.repository.ProductRepository">
+<mapper namespace="com.snapbuy.modules.product.mapper.ProductRepository">
+    <insert id="insertVersion">
+        insert into product_versions(id, product_id, name, image_url, description, price, created_by, updated_by)
+        values (#{row.currentVersionId}, #{row.id}, #{row.name}, #{row.imageUrl}, #{row.description}, #{row.price}, #{actor}, #{actor})
+    </insert>
+    <update id="retire">
+        update products set is_delete=1, online=false, updated_at=current_timestamp(6), updated_by=#{actor}
+        where id=#{id} and is_delete=0
+    </update>
+    <sql id="currentProduct">
+        select p.*, v.name, v.image_url, v.description, v.price from products p
+        join product_versions v on v.product_id=p.id and v.id=p.current_version_id and v.is_delete=0
+        where p.is_delete=0
+    </sql>
+    <select id="load" resultType="com.snapbuy.modules.product.entity.Product">
+        <include refid="currentProduct"/> and p.id=#{id}
+        <if test="lock">for update</if>
+    </select>
+    <select id="findByOnlineTrueOrderBySaleStartAtAsc" resultType="com.snapbuy.modules.product.entity.Product">
+        <include refid="currentProduct"/> and online=true order by sale_start_at, p.id
+    </select>
+    <select id="findAllByOrderBySaleStartAtDesc" resultType="com.snapbuy.modules.product.entity.Product">
+        <include refid="currentProduct"/> order by sale_start_at desc, p.id desc
+    </select>
+    <select id="live" resultType="com.snapbuy.modules.product.entity.Product">
+        <include refid="currentProduct"/> and online=true and remaining_quantity > 0
+        and sale_start_at &lt;= #{now} order by sale_start_at, p.id
+    </select>
     <select id="nextStart" resultType="java.time.LocalDateTime">
         select min(sale_start_at) from products
-        where online = true and remaining_quantity > 0 and sale_start_at > #{now}
+        where is_delete = 0 and online = true and remaining_quantity > 0 and sale_start_at > #{now}
     </select>
-    <select id="searchOnline" resultType="com.snapbuy.entity.Product">
-        select * from products where online = true
+    <select id="searchOnline" resultType="com.snapbuy.modules.product.entity.Product">
+        <include refid="currentProduct"/> and online = true
         <choose>
-            <when test="filter.status == 'ON_SALE'">and remaining_quantity > 0 and sale_start_at &lt;= #{now}</when>
-            <when test="filter.status == 'SCHEDULED'">and remaining_quantity > 0 and sale_start_at > #{now}</when>
-            <when test="filter.status == 'SOLD_OUT'">and remaining_quantity &lt;= 0</when>
-            <when test="filter.status != ''">and 1 = 0</when>
+            <when test="filter.status != null and filter.status.value == 2">and remaining_quantity > 0 and sale_start_at &lt;= #{now}</when>
+            <when test="filter.status != null and filter.status.value == 1">and remaining_quantity > 0 and sale_start_at > #{now}</when>
+            <when test="filter.status != null and filter.status.value == 3">and remaining_quantity &lt;= 0</when>
+            <when test="filter.status != null">and 1 = 0</when>
         </choose>
         <if test="filter.name != ''">and locate(lower(#{filter.name}), lower(name)) > 0</if>
         <if test="filter.minPrice != null">and price >= #{filter.minPrice}</if>
         <if test="filter.maxPrice != null">and price &lt;= #{filter.maxPrice}</if>
         <if test="filter.saleStartFrom != null">and sale_start_at >= #{filter.saleStartFrom}</if>
         <if test="filter.saleStartTo != null">and sale_start_at &lt; #{filter.saleStartTo}</if>
-        order by sale_start_at, id
+        order by sale_start_at, p.id
     </select>
 </mapper>

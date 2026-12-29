@@ -1,60 +1,70 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.snapbuy.repository.PurchaseBatchMapper">
-    <select id="lockAccounts" resultType="com.snapbuy.entity.UserAccount">
-        select id, inviter_id, points, banned, deleted from user_accounts where id in
+<mapper namespace="com.snapbuy.modules.trade.mapper.PurchaseBatchMapper">
+    <select id="lockAccounts" resultType="com.snapbuy.modules.system.entity.UserAccount">
+        select id, inviter_id, points, status from user_accounts where is_delete = 0 and id in
         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
         order by id for update
     </select>
-    <select id="findReceipts" resultType="com.snapbuy.entity.PurchaseReceipt">
-        select * from purchase_receipts where (buyer_id, request_id) in
+    <select id="findReceipts" resultType="com.snapbuy.modules.order.entity.PurchaseReceipt">
+        select t.id,t.buyer_id,t.request_id,t.target_id as product_id,t.quantity,t.points_used as points_to_use,
+            t.coupon_id,t.coupon_discount,o.simulated_paid as paid_amount,i.id as inventory_id
+        from trade_details t
+        join inventory_orders o on o.trade_id=t.id and o.is_delete=0
+        join inventory_batches b on b.initial_order=o.id and b.is_delete=0
+        join inventory_items i on i.original_batch=b.id and i.is_delete=0
+        where t.is_delete=0 and t.order_type=1 and (t.buyer_id,t.request_id) in
         <foreach collection="keys" item="k" open="(" separator="," close=")">
             (#{k.buyerId}, #{k.requestId})
         </foreach>
     </select>
     <update id="updateBalances">
-        update user_accounts set points = points + #{delta} where id in
+        update user_accounts set points = points + #{delta}, updated_by = #{actor}, updated_at = current_timestamp(6) where is_delete = 0 and id in
         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     </update>
-    <insert id="insertInventory" useGeneratedKeys="true" keyProperty="orders.inventoryId" keyColumn="id">
-        insert into inventory_items
-        (owner_id, order_id, source_type, product_id, product_name, image_url, purchase_price, quantity, status, online, created_at, updated_at)
+    <insert id="insertBatches">
+        insert into inventory_batches (id, owner_id, order_id, source_type, received_at, created_by, updated_by, created_at, updated_at)
         values
         <foreach collection="orders" item="o" separator=",">
-            (#{o.buyerId}, #{o.orderId}, 'FLASH_SALE', #{product.id}, #{product.name}, #{product.imageUrl}, #{product.price},
-             #{o.quantity}, 'OWNED', true, #{o.createdAt}, #{o.createdAt})
+            (#{o.batchId}, #{o.buyerId}, #{o.orderId}, 1, #{o.receivedAt},
+             #{o.buyerId}, #{o.buyerId}, #{o.createdAt}, #{o.createdAt})
+        </foreach>
+    </insert>
+    <insert id="insertInventory">
+        insert into inventory_items
+        (id, created_by, updated_by, batch_id, received_at, owner_id, quantity, status, online, created_at, updated_at)
+        values
+        <foreach collection="orders" item="o" separator=",">
+            (#{o.inventoryId}, #{o.buyerId}, #{o.buyerId}, #{o.batchId}, #{o.receivedAt}, #{o.buyerId}, #{o.quantity}, 1, true, #{o.receivedAt}, #{o.receivedAt})
         </foreach>
     </insert>
     <insert id="insertOrders">
         insert into inventory_orders
-        (id, order_type, buyer_id, seller_id, inventory_id, product_id, product_name, image_url, quantity, amount,
-         points_discount, coupon_discount, simulated_paid, created_at)
+        (created_by, updated_by, updated_at, id, payment_id, trade_id, buyer_id, quantity, simulated_paid, created_at)
         values
         <foreach collection="orders" item="o" separator=",">
-            (#{o.id}, #{o.orderType}, #{o.buyerId}, #{o.sellerId,jdbcType=BIGINT}, #{o.inventoryId}, #{o.productId},
-             #{o.productName}, #{o.imageUrl}, #{o.quantity}, #{o.amount}, #{o.pointsDiscount}, #{o.couponDiscount},
-             #{o.simulatedPaid}, #{o.createdAt})
+            (#{o.buyerId},#{o.buyerId},#{o.createdAt},#{o.id},#{o.paymentId},#{o.tradeId},#{o.buyerId},#{o.quantity},#{o.simulatedPaid},#{o.createdAt})
         </foreach>
     </insert>
     <insert id="insertReceipts">
-        insert into purchase_receipts
-        (buyer_id, request_id, product_id, inventory_id, paid_amount, points_to_use, coupon_id, created_at)
+        insert into trade_details (id,created_by,updated_by,updated_at,buyer_id,request_id,order_type,target_id,
+            product_version_id,unit_price,quantity,points_used,coupon_id,coupon_discount,created_at)
         values
         <foreach collection="orders" item="o" separator=",">
-            (#{o.buyerId}, #{o.requestId}, #{o.productId}, #{o.inventoryId},
-             #{o.paidAmount}, #{o.pointsToUse}, #{o.couponId,jdbcType=BIGINT}, #{o.createdAt})
+            (#{o.id},#{o.buyerId},#{o.buyerId},#{o.createdAt},#{o.buyerId},#{o.requestId},1,#{o.productId},
+             #{product.currentVersionId},#{product.price},#{o.quantity},#{o.pointsToUse},#{o.couponId},#{o.couponDiscount},#{o.createdAt})
         </foreach>
     </insert>
     <insert id="insertNotices">
-        insert into notices (owner_id, title, content, read_flag, created_at) values
+        insert into notices (id, created_by, updated_by, updated_at, owner_id, title, content, read_flag, created_at) values
         <foreach collection="notices" item="n" separator=",">
-            (#{n.ownerId}, #{n.title}, #{n.content}, false, #{n.createdAt})
+            (#{n.id}, #{n.ownerId}, #{n.ownerId}, #{n.createdAt}, #{n.ownerId}, #{n.title}, #{n.content}, false, #{n.createdAt})
         </foreach>
     </insert>
     <insert id="insertLedger">
-        insert into points_ledger (owner_id, change_amount, change_type, memo, created_at) values
+        insert into points_ledger (id, created_by, updated_by, updated_at, owner_id, change_amount, change_type, memo, created_at) values
         <foreach collection="entries" item="e" separator=",">
-            (#{e.ownerId}, #{e.changeAmount}, #{e.changeType}, #{e.memo}, #{e.createdAt})
+            (#{e.id}, #{e.createdBy}, #{e.createdBy}, #{e.createdAt}, #{e.ownerId}, #{e.changeAmount}, #{e.changeType}, #{e.memo}, #{e.createdAt})
         </foreach>
     </insert>
 </mapper>

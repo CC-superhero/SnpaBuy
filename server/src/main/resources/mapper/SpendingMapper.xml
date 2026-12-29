@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.snapbuy.modules.operation.mapper.SpendingMapper">
+    <insert id="add">
+        insert into buyer_spending (buyer_id,total_paid,created_by,updated_by) values
+        <foreach collection="amounts" index="buyer" item="paid" separator=",">
+            (#{buyer},#{paid},#{buyer},#{buyer})
+        </foreach>
+        on duplicate key update total_paid=total_paid+values(total_paid),
+            updated_at=current_timestamp(6),updated_by=values(updated_by)
+    </insert>
+    <select id="total" resultType="java.math.BigDecimal">
+        select coalesce(sum(total_paid),0) from buyer_spending where is_delete=0
+    </select>
+    <select id="ranking" resultType="com.snapbuy.common.dto.Views$UserSpending">
+        select s.buyer_id as user_id,u.nickname,u.phone,s.total_paid
+        from buyer_spending s join user_accounts u on u.id=s.buyer_id and u.is_delete=0
+        where s.is_delete=0 order by s.total_paid desc,s.buyer_id limit 50
+    </select>
+    <select id="mismatchedBuyers" resultType="long">
+        select count(*) from (
+            select buyer_id from (
+                select buyer_id,sum(simulated_paid) as paid from inventory_orders where is_delete=0 group by buyer_id
+                union all
+                select buyer_id,-total_paid as paid from buyer_spending where is_delete=0
+            ) facts group by buyer_id having count(*) != 2 or sum(paid) != 0
+        ) mismatch
+    </select>
+</mapper>

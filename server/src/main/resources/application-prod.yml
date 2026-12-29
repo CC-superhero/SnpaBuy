@@ -1,0 +1,13 @@
+spring:
+  h2:
+    console:
+      enabled: false
+  sql:
+    init:
+      mode: never
+snapbuy:
+  environment: prod
+  sms:
+    mode: aliyun
+  admin:
+    password: ${SNAPBUY_ADMIN_PASSWORD}

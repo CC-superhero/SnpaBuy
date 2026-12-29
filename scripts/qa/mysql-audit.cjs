@@ -19,12 +19,12 @@ function query(sql){
     {input:sql,encoding:'utf8',maxBuffer:10*1024*1024,windowsHide:true})
   return res.trim().split(/\r?\n/).filter(Boolean).map(line=>JSON.parse(line))
 }
-const receipts=query("select json_array(request_id,buyer_id,product_id,inventory_id,coupon_id,paid_amount,points_to_use) from purchase_receipts")
-const stock=new Map(query("select json_array(id,json_array(product_id,owner_id,quantity,status,purchase_price)) from inventory_items"))
-const products=new Map(query("select json_array(id,json_array(total_quantity,remaining_quantity)) from products"))
-const coupons=new Map(query("select json_array(id,json_array(owner_id,amount,used+0)) from coupons"))
-const accounts=new Map(query("select json_array(id,json_array(inviter_id,points)) from user_accounts"))
-const ledger=query("select json_array(owner_id,change_type,change_amount) from points_ledger")
+const receipts=query("select json_array(t.request_id,t.buyer_id,t.target_id,i.id,t.coupon_id,o.simulated_paid,t.points_used,o.quantity,t.quantity) from trade_details t join inventory_orders o on o.trade_id=t.id and o.is_delete=0 join inventory_batches b on b.initial_order=o.id and b.is_delete=0 join inventory_items i on i.original_batch=b.id and i.is_delete=0 where t.order_type=1 and t.is_delete=0")
+const stock=new Map(query("select json_array(i.id,json_array(t.target_id,i.owner_id,i.quantity,i.status,t.unit_price)) from inventory_items i join inventory_batches b on b.id=i.batch_id and b.is_delete=0 join inventory_orders o on o.id=b.order_id and o.is_delete=0 join trade_details t on t.id=o.trade_id and t.is_delete=0 where i.is_delete=0"))
+const products=new Map(query("select json_array(id,json_array(total_quantity,remaining_quantity)) from products where is_delete=0"))
+const coupons=new Map(query("select json_array(id,json_array(owner_id,amount,used+0)) from coupons where is_delete=0"))
+const accounts=new Map(query("select json_array(id,json_array(inviter_id,points)) from user_accounts where is_delete=0"))
+const ledger=query("select json_array(owner_id,change_type,change_amount) from points_ledger where is_delete=0")
 const issues=[]
 function inspect(ok,what,id){
   if(!ok)issues.push([what,id])
@@ -36,7 +36,8 @@ const redeemed=new Set(),items=new Set(),purchased=new Map(),invites=new Map()
 const add=(m,k,n=1)=>m.set(k,(m.get(k)||0)+n)
 const result=[]
 const countByCategory=new Map()
-for(const [owner,type,amount] of ledger){
+for(const [owner,code,amount] of ledger){
+  const type=[null,'PURCHASE_SPEND','PURCHASE_REWARD','INVITE_REWARD','ADMIN_GRANT'][code]
   const value={ADMIN_GRANT:200,PURCHASE_SPEND:-100,PURCHASE_REWARD:11400,INVITE_REWARD:11.4}[type]
   inspect(amount===value,'流水金额',owner)
   add(countByCategory,owner+':'+type)
@@ -59,8 +60,8 @@ for(const wave of waves){
       inspect(!rec,'未成交却有订单',req)
       continue
     }
-    inspect(same(rec,[req,buyerId,productId,row.inventoryId,couponId,1140,100]),'回执与订单不符',req)
-    inspect(same(stock.get(row.inventoryId),[productId,buyerId,1,'OWNED',1200]),'仓库信息',req)
+    inspect(same(rec,[req,buyerId,productId,row.inventoryId,couponId,1140,100,1,1]),'回执与订单不符',req)
+    inspect(same(stock.get(row.inventoryId),[productId,buyerId,1,1,1200]),'仓库信息',req)
     items.add(row.inventoryId)
     redeemed.add(couponId)
     add(purchased,buyerId)

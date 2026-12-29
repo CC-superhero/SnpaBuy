@@ -1,6 +1,6 @@
 <template>
   <span ref="container" class="profile-image-root" :class="{ 'has-custom-fallback': hasCustomFallback }" :aria-busy="loading">
-    <span v-if="url" class="profile-image-click-target" @click.stop="openOriginal">
+    <span v-if="url" class="profile-image-click-target" @click.stop.prevent="openOriginal">
       <ElImage class="profile-image-element" :src="url" :alt="alt || ''" :fit="fit"
         decoding="async" referrerpolicy="no-referrer" @load="imageLoaded" @error="imageFailed">
       <template #placeholder>
@@ -10,7 +10,7 @@
     </span>
     <span v-else-if="failed && !hasCustomFallback" class="profile-image-placeholder image-retry"
       role="button" tabindex="0" title="图片加载失败，点击重试" aria-label="图片加载失败，点击重试"
-      @click.stop="startImage(src)" @keydown.enter.stop.prevent="startImage(src)" @keydown.space.stop.prevent="startImage(src)">
+      @click.stop.prevent="startImage(src)" @keydown.enter.stop.prevent="startImage(src)" @keydown.space.stop.prevent="startImage(src)">
       <ElIcon><RefreshRight /></ElIcon>
       <small>加载失败</small><small class="retry-hint">点击重试</small>
     </span>
@@ -27,12 +27,11 @@
 
 <script setup>
 import { ElIcon, ElImage } from 'element-plus'
-import 'element-plus/es/components/image/style/css'
 import ImagePreview from './ImagePreview.vue'
-import { notify } from '../services/notify'
+import { notify } from '@/plugins/notify'
 import { Picture, RefreshRight } from '@element-plus/icons-vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { loadImage } from '../services/api'
+import { loadImage } from '@/api/image'
 
 const props = defineProps({
   src: { type: [String, File], default: '' },

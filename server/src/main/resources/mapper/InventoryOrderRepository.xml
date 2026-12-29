@@ -1,22 +1,66 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.snapbuy.repository.InventoryOrderRepository">
-    <select id="dashboardDays" resultType="com.snapbuy.dto.Views$DashboardDay">
-        select cast(created_at as date) as `day`,
-               coalesce(sum(simulated_paid), 0) as spending,
-               coalesce(sum(quantity), 0) as sold_quantity
-        from inventory_orders
-        where created_at &gt;= #{from} and created_at &lt; #{until}
-        group by cast(created_at as date)
+<mapper namespace="com.snapbuy.modules.order.mapper.InventoryOrderRepository">
+    <insert id="insertMarketTrade">
+        insert into trade_details (id,buyer_id,request_id,order_type,target_id,expected_updated_at,product_version_id,
+            quantity,unit_price,points_used,coupon_discount,created_by,updated_by)
+        values (#{order.tradeId},#{order.buyerId},concat('market:',#{order.tradeId}),2,#{item.id},#{item.updatedAt},
+            #{item.productVersionId},#{order.quantity},#{item.listingPrice},0,0,#{order.buyerId},#{order.buyerId})
+    </insert>
+    <select id="paymentTrade" resultType="string">
+        select trade_id from payment_reservations where id=#{paymentId} and is_delete=0 and status=2
+    </select>
+    <sql id="orderRows">
+        select o.*,t.order_type,v.product_id,v.name as product_name,v.image_url,
+            o.quantity*t.unit_price as amount,t.points_used/10 as points_discount,t.coupon_discount,
+            listing.owner_id as seller_id, i.id as inventory_id
+        from inventory_orders o
+        join trade_details t on t.id=o.trade_id and t.is_delete=0
+        join product_versions v on v.id=t.product_version_id and v.is_delete=0
+        join inventory_batches b on b.initial_order=o.id and b.is_delete=0
+        join inventory_items i on i.original_batch=b.id and i.is_delete=0
+        left join inventory_items listing on t.order_type=2 and listing.id=t.target_id and listing.is_delete=0
+    </sql>
+    <select id="details" resultType="com.snapbuy.modules.order.entity.InventoryOrder">
+        <include refid="orderRows"/> where o.is_delete=0 and o.id=#{id}
+    </select>
+    <select id="findOriginalPurchases" resultType="com.snapbuy.modules.order.entity.InventoryOrder">
+        <include refid="orderRows"/> where o.is_delete=0 and t.order_type=1 and i.id in
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+    <select id="search" resultType="com.snapbuy.modules.order.entity.InventoryOrder">
+        <include refid="orderRows"/>
+        <if test="filter != null and filter.sellerNickname != ''">
+            left join user_accounts seller on seller.id = listing.owner_id and seller.is_delete = 0
+        </if>
+        where o.is_delete = 0
+        <if test="buyer != null">and o.buyer_id = #{buyer}</if>
+        <if test="id != null">and o.id = #{id}</if>
+        <if test="filter != null">
+            <if test="filter.orderId != ''">and locate(#{filter.orderId}, o.id) > 0</if>
+            <if test="filter.orderType != null">and t.order_type = #{filter.orderType}</if>
+            <if test="filter.productName != ''">and locate(lower(#{filter.productName}), lower(v.name)) > 0</if>
+            <if test="filter.sellerNickname != ''">and locate(lower(#{filter.sellerNickname}), lower(coalesce(seller.nickname, '—'))) > 0</if>
+        </if>
+        order by o.created_at desc, o.id desc
+    </select>
+    <select id="dashboardDays" resultType="com.snapbuy.common.dto.Views$DashboardDay">
+        select cast(o.created_at as date) as `day`,
+               coalesce(sum(o.simulated_paid), 0) as spending,
+               coalesce(sum(o.quantity), 0) as sold_quantity
+        from inventory_orders o
+        where o.is_delete = 0 and o.created_at &gt;= #{from} and o.created_at &lt; #{until}
+        group by cast(o.created_at as date)
         order by 1
     </select>
-    <select id="topUserSpending" resultType="com.snapbuy.dto.Views$UserSpending">
+    <select id="topUserSpending" resultType="com.snapbuy.common.dto.Views$UserSpending">
         select u.id as user_id, u.nickname, u.phone,
                coalesce(sum(o.simulated_paid), 0) as total_paid
         from inventory_orders o
-        join user_accounts u on u.id = o.buyer_id
+        join user_accounts u on u.id = o.buyer_id and u.is_delete = 0
+        where o.is_delete = 0
         group by u.id, u.nickname, u.phone
         order by total_paid desc, u.id
-        limit 10
+        limit 50
     </select>
 </mapper>

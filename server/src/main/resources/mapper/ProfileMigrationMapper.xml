@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.snapbuy.repository.ProfileMigrationMapper">
-    <select id="rawProfiles" resultType="com.snapbuy.entity.UserAccount">
-        select id, full_name, address, bank_card, wechat_code, alipay_code, avatar_url, id_card from user_accounts
+<mapper namespace="com.snapbuy.modules.system.mapper.ProfileMigrationMapper">
+    <select id="rawProfiles" resultType="com.snapbuy.modules.system.entity.UserAccount">
+        select id, full_name, address, bank_card, wechat_code, alipay_code, avatar_url, id_card from user_accounts where is_delete = 0
     </select>
     <update id="migrate">
         update user_accounts
@@ -15,6 +15,6 @@
             <if test="fields.avatarUrl != null">avatar_url = #{fields.avatarUrl},</if>
             <if test="fields.idCard != null">id_card = #{fields.idCard},</if>
         </set>
-        where id = #{id}
+        where is_delete = 0 and id = #{id}
     </update>
 </mapper>
