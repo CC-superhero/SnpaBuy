@@ -273,6 +273,36 @@ body:has(> .image-preview-host) { scrollbar-gutter: stable; overflow: hidden; }
 .auth-form .el-input__password { width: 32px; font-size: 19px; color: #b9d3f5; }
 .field-wrap .el-select { min-width: 0; }
 .field-wrap .el-select__wrapper { min-height: 38px; border-radius: 8px; }
+/* 用实线代替内阴影，避免移动端合成图层时丢失上下边线。 */
+:is(.el-date-editor, .admin-panel-toolbar) .el-input__wrapper,
+.el-select .el-select__wrapper {
+  border: 1px solid var(--el-border-color);
+  box-shadow: none;
+  transform: none;
+  transition: border-color var(--el-transition-duration);
+}
+:is(.el-date-editor, .admin-panel-toolbar) .el-input__wrapper { padding: 0 10px; }
+.el-select .el-select__wrapper { padding: 3px 11px; }
+:is(.el-date-editor, .admin-panel-toolbar) .el-input__wrapper:hover,
+.el-select .el-select__wrapper.is-hovering:not(.is-focused) {
+  border-color: var(--el-border-color-hover);
+  box-shadow: none;
+}
+.el-date-editor.is-focus .el-input__wrapper,
+:is(.el-date-editor, .admin-panel-toolbar) .el-input__wrapper.is-focus,
+.el-select .el-select__wrapper.is-focused {
+  border-color: var(--el-color-primary);
+  box-shadow: none;
+}
+.el-date-editor.is-disabled .el-input__wrapper,
+.el-select .el-select__wrapper.is-disabled {
+  border-color: var(--el-disabled-border-color);
+  box-shadow: none;
+}
+.el-form-item.is-error .el-form-item__content .el-date-editor .el-input__wrapper {
+  border-color: var(--el-color-danger);
+  box-shadow: none;
+}
 .data-pagination.el-pagination { flex-wrap: wrap; gap: 6px; }
 .pro-table.el-table { min-width: 0; --el-table-header-bg-color: #f1f5f9; --el-table-header-text-color: var(--ink); }
 @media (max-width: 780px), (pointer: coarse) {

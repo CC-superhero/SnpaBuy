@@ -433,7 +433,7 @@ create table if not exists buyer_spending (
     index idx_spending_top (total_paid desc,buyer_id asc)
 );
 
---测试账号见 README。使用 BCrypt 密码摘要，ID 由项目雪花生成器预生成。
+-- 测试账号见 README。使用 BCrypt 密码摘要，ID 由项目雪花生成器预生成。
 -- 与空库启动一致，系统初始化时没有登录操作者，审计时间使用表默认值。
 -- 菜单、角色及授权对应 PermissionServiceImpl.initialize，配置对应 DataInitializer。
 -- 仅初始化基础数据，不插入示例商品。

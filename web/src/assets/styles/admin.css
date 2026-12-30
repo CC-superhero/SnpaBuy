@@ -53,15 +53,12 @@
 }
 .admin-panel-toolbar .el-input__wrapper,
 .admin-panel-toolbar .el-select__wrapper {
-  box-shadow: 0 0 0 1px #d6dee9 inset;
-}
-.admin-panel-toolbar .el-input__wrapper:hover,
-.admin-panel-toolbar .el-select__wrapper:hover {
-  box-shadow: 0 0 0 1px #a9c4e6 inset;
+  --el-border-color: #d6dee9;
+  --el-border-color-hover: #a9c4e6;
 }
 .admin-panel-toolbar .el-input__wrapper.is-focus,
 .admin-panel-toolbar .el-select__wrapper.is-focused {
-  box-shadow: 0 0 0 1px #409eff inset, 0 0 0 2px #409eff1f;
+  box-shadow: 0 0 0 2px #409eff1f;
 }
 .admin-panel-toolbar .admin-toolbar-actions {
   align-items: center;
