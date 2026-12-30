@@ -7,7 +7,12 @@ spring:
       mode: never
 snapbuy:
   environment: prod
+  redis:
+    prefix: snapbuy-prod
+  # 在部署目录的 config/application-prod.yml 填写生产密钥和管理员密码。
+  data-key: ""
+  jwt-secret: ""
   sms:
     mode: aliyun
   admin:
-    password: ${SNAPBUY_ADMIN_PASSWORD}
+    password: ""

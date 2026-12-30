@@ -4,9 +4,9 @@ SnapBuy 是可独立运行的限时抢购系统，分为用户端和管理后台
 
 ## 技术栈
 
-- Java 17、Spring Boot 3.3.5、MyBatis-Plus 3.5.12、Spring Security、H2 本地开发数据库。
+- Java 17、Spring Boot 3.3.5、MyBatis-Plus 3.5.12、Spring Security、MySQL、H2。
 - Vue 3、Vite、Vue Router、Element Plus。用户界面按手机优先设计，管理后台适配桌面和手机。
-- 使用 MySQL 时可启用 `mysql` profile；从 server 目录启动时，默认 H2 数据库保存在 `server/snapbuy-v2.mv.db`。
+- 日常启动使用 `application.yml` 的数据源。启用 `mysql` 时，`application-mysql.yml` 会覆盖主配置中的连接地址、驱动和账号。自动化测试单独使用 H2 内存库。
 
 普通读写通过 MyBatis-Plus Mapper 完成，复杂查询和批量成交使用 `server/src/main/resources/mapper` 中的参数化 XML。启动时 `schema.sql` 仅创建缺失的表，已有表的结构变更需单独迁移。
 
@@ -32,15 +32,15 @@ SOURCE scripts/sql/rebuild.sql
 
 ## 本地启动
 
-首次启动前生成一个 32 字节的资料加密密钥，并安全保存。每次启动都必须提供同一个 `SNAPBUY_DATA_KEY`；丢失密钥后，已加密资料无法恢复。密钥不能提交到仓库或写入公开配置。PowerShell 生成方式：
+在 `server/src/main/resources/application.yml` 直接填写端口、数据源、Redis、短信、管理员等配置。启动前确认 `spring.datasource.url` 指向本项目的数据库。选择 `mysql` 时，在 `application-mysql.yml` 中填写数据库地址、用户名和密码。
 
 ```powershell
-$env:SNAPBUY_DATA_KEY = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 ```
 
-这个命令仅在当前终端设置密钥；正式使用时请从安全的密钥存储加载固定密钥。切换旧版本前请停止旧服务并备份数据库；已有明文资料会在首次启动时自动加密。手机号仍以明文保存，用于唯一登录。姓名、地址、银行卡、微信和支付宝收款码、头像地址及身份证号使用 AES-256-GCM 加密；业务接口读取时自动解密。
+上面的 PowerShell 命令仅用于新库生成 `snapbuy.data-key`。已有数据库必须沿用原来的密钥，否则无法解密历史资料。切换旧版本前请停止旧服务并备份数据库；已有明文资料会在首次启动时自动加密。手机号仍以明文保存，用于唯一登录。姓名、地址、银行卡、微信和支付宝收款码、头像地址及身份证号使用 AES-256-GCM 加密；业务接口读取时自动解密。
 
-临时版本默认使用本地测试验证码，无需配置阿里云短信。在设置了资料加密密钥的同一终端执行：
+本地默认使用测试验证码，无需配置阿里云短信。请从固定目录启动，H2 文件、上传目录和日志路径均相对于工作目录。
 
 ```powershell
 cd server
@@ -61,27 +61,27 @@ npm run dev
 
 - 管理员手机号：`13800000000`
 - 管理员密码：`SnapBuy@123`
-- 本地测试验证码：默认 `123456`，可用 `SNAPBUY_VERIFICATION_CODE` 覆盖。注册页点击“获取验证码”会填入测试码，不发送短信。
+- 本地测试验证码：默认 `123456`，可修改 `snapbuy.sms.local-code`。注册页点击“获取验证码”会填入测试码，不发送短信。
 - 管理员邀请码：`SNAPADMIN`
 
-部署时通过 `SNAPBUY_ADMIN_PHONE`、`SNAPBUY_ADMIN_PASSWORD`、`SNAPBUY_JWT_SECRET`、`SNAPBUY_DATA_KEY` 设置管理员、令牌密钥和资料加密密钥。请勿沿用本地演示凭据。
+部署时在工作目录的 `config/application-prod.yml` 中填写 `snapbuy.admin.phone`、`snapbuy.admin.password`、`snapbuy.jwt-secret`、`snapbuy.data-key` 和短信配置。真实凭据只放在部署机，不提交到仓库。
 
 ## 业务时区
 
-在 `server/src/main/resources/application.yml` 设置 `snapbuy.time-zone`（环境变量 `SNAPBUY_TIME_ZONE`，默认 `Asia/Shanghai`）。重启后端生效，前端通过响应头 `X-Time-Zone` 读取，无需重新构建。开抢、订单、仓库、日志筛选和每日统计均按此时区解释。数据库连接使用相同的会话时区；选用有夏令时的地区时，MySQL 需已加载相应时区表。
+在 `server/src/main/resources/application.yml` 设置 `snapbuy.time-zone`（默认 `Asia/Shanghai`）。重启后端生效，前端通过响应头 `X-Time-Zone` 读取，无需重新构建。开抢、订单、仓库、日志筛选和每日统计均按此时区解释。数据库连接使用相同的会话时区；选用有夏令时的地区时，MySQL 需已加载相应时区表。
 
 HTTP 日期时间带偏移，例如 `2026-12-29T09:00:00+08:00`。带偏移的输入按实际时刻换算，无偏移的输入按业务时间解释。纯日期、支付倒计时和登录到期毫秒值不变。闲置挂单的 `updatedAt` 请原样回传以保留微秒。诊断日志和到期判定仍使用 UTC。已有业务表保存的是无时区的本地时间，切换业务时区不会自动换算历史记录，存量库须先核对原时区。
 
 ## 注册短信
 
-配置在 `server/src/main/resources/application.yml` 的 `snapbuy.sms` 下。默认的 `local` 模式不验证手机号归属。正式部署请设置 `SNAPBUY_SMS_MODE=aliyun` 并重启后端。此模式缺少必填配置时会阻止启动，需要提供：
+配置在 `server/src/main/resources/application.yml` 的 `snapbuy.sms` 下。默认的 `local` 模式不验证手机号归属。正式部署请设置 `snapbuy.sms.mode: aliyun` 并重启后端。此模式缺少必填配置时会阻止启动，需要提供：
 
-| 环境变量 | 填写内容 |
+| `snapbuy.sms.aliyun` 下的配置项 | 填写内容 |
 | --- | --- |
-| `ALIBABA_CLOUD_ACCESS_KEY_ID`、`ALIBABA_CLOUD_ACCESS_KEY_SECRET` | 具有阿里云短信 SendSms 权限的访问凭据，仅从运行环境注入 |
-| `SNAPBUY_SMS_SIGN_NAME` | 已审核的短信签名，不带方括号 |
-| `SNAPBUY_SMS_TEMPLATE_CODE` | 已审核的验证码模板编号，如 `SMS_...` |
-| `SNAPBUY_SMS_CODE_PARAM` | 模板中唯一的验证码变量名，例如 `${code}` 填 `code`（默认） |
+| `access-key-id`、`access-key-secret` | 具有阿里云短信 SendSms 权限的访问凭据 |
+| `sign-name` | 已审核的短信签名，不带方括号 |
+| `template-code` | 已审核的验证码模板编号，如 `SMS_...` |
+| `code-param` | 模板中唯一的验证码变量名，例如 `${code}` 填 `code`（默认） |
 
 注册页通过 `POST /api/auth/verification-code` 提交 `{"phone":"手机号"}`。真实模式只返回重发等待秒数。验证码默认 6 位、5 分钟有效，同一手机号 60 秒内不可重发，单实例每分钟最多请求发送 60 次。新码发送成功后旧码失效，校验成功或连续输错 5 次后失效。验证码和限频记录只保存在单实例内存，服务重启后清空。发送失败不会回退到测试码。
 
@@ -97,7 +97,7 @@ HTTP 日期时间带偏移，例如 `2026-12-29T09:00:00+08:00`。带偏移的�
 
 ## 商品图片
 
-后台发布或编辑抢购商品时，直接点击“从设备选择图片”，页面会预览图片。支持 JPG、PNG、GIF、WebP、BMP 和 AVIF，单张上限 10 MB。图片保存在后端本地 `server/uploads/`，通过 `POST /api/images` 在请求体中传入 `filename` 读取；部署时可用 `SNAPBUY_UPLOAD_DIR` 指向持久化目录，并与数据库一起备份。
+后台发布或编辑抢购商品时，直接点击“从设备选择图片”，页面会预览图片。支持 JPG、PNG、GIF、WebP、BMP 和 AVIF，单张上限 10 MB。图片保存在后端本地 `server/uploads/`，通过 `POST /api/images` 在请求体中传入 `filename` 读取；部署时可用 `snapbuy.upload-dir` 指向持久化目录，并与数据库一起备份。
 
 ## 验证
 

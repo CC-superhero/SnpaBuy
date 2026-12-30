@@ -39,7 +39,7 @@
         <ProButton v-if="userStore.can('product:online')" tone="outline" @click="handleOnline(item, !item.online)">
           {{ item.online ? '下架' : '重新上架' }}
         </ProButton>
-        <ProButton v-if="userStore.can('product:delete')" tone="danger" @click="handleDelete(item)">删除</ProButton>
+        <ProButton v-if="userStore.can('product:delete')" tone="danger" :disabled="item.saleStatus === 2" @click="handleDelete(item)">删除</ProButton>
       </template>
     </DataList>
   </section>
@@ -52,7 +52,7 @@
   >
     <Feedback :message="error" :error="Boolean(error)" />
     <ProForm :model="productForm" class="admin-form-grid admin-modal-form" @submit="submitForm">
-      <ProInput v-model="productForm.name" prop="name" label="商品名称" placeholder="例如：轻盈降噪耳机" required />
+      <ProInput v-model="productForm.name" prop="name" label="商品名称" placeholder="请输入商品名称" required />
       <ProImageUpload
         label="商品图片"
         :image-url="productForm.imageUrl"
@@ -324,6 +324,7 @@ async function handleOnline(product, online) {
 }
 
 function handleDelete(product) {
+  if (product.saleStatus === 1 && !canEdit(product)) return getList()
   action.value = {
     title: '删除商品',
     danger: true,

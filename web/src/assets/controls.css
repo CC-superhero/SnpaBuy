@@ -262,12 +262,12 @@ body:has(> .image-preview-host) { scrollbar-gutter: stable; overflow: hidden; }
 .el-button.button > span { gap: 6px; }
 .field-wrap .el-input.field-control { width: 100%; min-width: 0; padding: 0; border: 0; background: transparent; }
 .field-wrap .el-input__wrapper { min-width: 0; border-radius: 8px; }
-.field-wrap .el-input__inner, .el-textarea__inner { caret-color: auto; }
+.field-wrap :is(.el-input__inner, .el-textarea__inner) { caret-color: transparent; }
+.field-wrap :is(.el-input__inner, .el-textarea__inner):focus:read-write { caret-color: auto; }
 .auth-form .el-input__wrapper { --el-input-bg-color: #172945; --el-input-border-color: #3a516f; --el-input-text-color: #f8fbff; }
 .auth-form .el-input__inner:is(:autofill, :-webkit-autofill) {
   box-shadow: inset 0 0 0 1000px var(--el-input-bg-color);
   -webkit-text-fill-color: var(--el-input-text-color);
-  caret-color: var(--el-input-text-color);
 }
 .auth-form .el-input__inner::-ms-reveal { display: none; }
 .auth-form .el-input__password { width: 32px; font-size: 19px; color: #b9d3f5; }
@@ -282,7 +282,11 @@ body:has(> .image-preview-host) { scrollbar-gutter: stable; overflow: hidden; }
   transition: border-color var(--el-transition-duration);
 }
 :is(.el-date-editor, .admin-panel-toolbar) .el-input__wrapper { padding: 0 10px; }
-.el-select .el-select__wrapper { padding: 3px 11px; }
+.el-select .el-select__wrapper {
+  padding: 3px 11px;
+  /* 保留独立层叠上下文，让负层级的提示和选中项显示在背景之上。 */
+  isolation: isolate;
+}
 :is(.el-date-editor, .admin-panel-toolbar) .el-input__wrapper:hover,
 .el-select .el-select__wrapper.is-hovering:not(.is-focused) {
   border-color: var(--el-border-color-hover);

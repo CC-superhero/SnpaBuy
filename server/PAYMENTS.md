@@ -47,6 +47,6 @@
 
 ## 后端运行
 
-application.yml 默认关闭 Redis，数据库事务独立保证库存。提供 Redis 后设置 SNAPBUY_REDIS_ENABLED=true、SNAPBUY_REDIS_HOST、SNAPBUY_REDIS_PORT（默认 6379），按需设置 SNAPBUY_REDIS_USERNAME、SNAPBUY_REDIS_PASSWORD、SNAPBUY_REDIS_DATABASE（默认 0）、SNAPBUY_REDIS_PREFIX（默认 snapbuy，不同环境分开）。Redis 使用 Lua 原子预扣可售数量，快照 30 秒过期；连接错误后 5 秒内走数据库。数据库 payment_reservations 表由 schema.sql 初始化，时间字段按 UTC 保存，Redis 键失效不改变支付状态。
+在 `application.yml` 的 `spring.data.redis` 下直接填写地址、端口、用户名、密码、库号和超时时间。默认连接 `localhost:6379` 的 0 号库。`snapbuy.redis.enabled` 默认开启，`snapbuy.redis.prefix` 在本地、测试和生产环境分别为 `snapbuy-local`、`snapbuy-test`、`snapbuy-prod`。Redis 使用 Lua 原子预扣可售数量，快照 30 秒过期；连接错误后 5 秒内走数据库。数据库 payment_reservations 表由 schema.sql 初始化，时间字段按 UTC 保存，Redis 键失效不改变支付状态。
 
 验收脚本 scripts/curl-demo/payments.ps1 仅用于隔离测试库，要求 PowerShell 7、本地验证码模式、默认管理员手机号和邀请码，测试管理员密码由环境变量 SNAPBUY_TEST_ADMIN_PASSWORD 提供。传入 -BaseUrl http://127.0.0.1:8080/api 会创建两名测试用户与测试交易。

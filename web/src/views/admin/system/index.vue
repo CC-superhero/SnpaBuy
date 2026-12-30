@@ -68,22 +68,22 @@
     <ProForm v-if="form" :model="form" class="system-form" :class="{ 'menu-editor': !roles }" @submit="save">
       <Feedback :message="formError" error />
       <ProInput v-model="form.name" :label="subject + '名称'" :placeholder="'请输入' + subject + '名称'" required />
-      <ProInput v-if="roles" v-model="form.code" label="角色编码" placeholder="大写字母、数字、下划线" required :disabled="!!form.id" />
+      <ProInput v-if="roles" v-model="form.code" label="角色编码" placeholder="大写字母、数字、下划线" required :maxlength="48" />
       <template v-else>
         <div class="field-wrap">
           <span class="field-label">菜单类型</span>
-          <ElRadioGroup v-model="form.kind" aria-label="菜单类型" :disabled="!!form.id">
+          <ElRadioGroup v-model="form.kind" aria-label="菜单类型" :disabled="form.locked">
             <ElRadio v-for="kind in kinds" :key="kind.value" :value="kind.value">{{ kind.label }}</ElRadio>
           </ElRadioGroup>
         </div>
         <ProInput v-if="form.kind === 2" v-model="form.routePath" class="menu-route" label="路由地址"
           :placeholder="form.side === 1 ? '例如 /user/rewards' : '例如 /admin/reports/sales'"
-          :disabled="!customNode(form)" required clearable />
+          :disabled="form.locked" required clearable />
         <div class="field-wrap">
           <span class="field-label">上级菜单</span>
           <ElTreeSelect :model-value="form.parentId ?? (form.kind === 3 ? undefined : 'root')" :data="parents"
             aria-label="上级菜单" placeholder="请选择上级菜单" check-strictly filterable default-expand-all
-            :disabled="addingChild || (!!form.id && (protectedNode(form) || form.kind === 3))"
+            :disabled="addingChild || form.locked"
             @update:model-value="form.parentId = $event === 'root' ? null : $event" />
         </div>
         <div class="field-wrap">
@@ -95,22 +95,20 @@
             </ElOption>
           </ElSelect>
         </div>
-        <div class="field-wrap">
-          <span class="field-label">菜单编号<em>*</em></span>
-          <ElInput v-model="form.code" aria-label="菜单编号" required :disabled="!!form.id" placeholder="字母、数字、下划线或短横线" :maxlength="form.id ? 90 : 64">
-            <template v-if="!form.id" #prepend>{{ codePrefix }}</template>
-          </ElInput>
-        </div>
+        <ProInput v-model="form.code" label="菜单编号" required :disabled="form.locked" placeholder="字母、数字、下划线或短横线"
+          :prepend="form.custom ? codePrefix : ''" :maxlength="form.locked ? 90 : 64" />
         <ProInput v-model="form.menuAlias" label="菜单别名" :placeholder="alias(form) || '请输入菜单别名'" />
-        <ProSelect v-if="!form.id && !addingChild" v-model="form.side" label="所属端" :options="sides" @update:model-value="form.parentId = null; form.routePath = ''" />
+        <ProSelect v-if="!form.locked && !addingChild" v-model="form.side" label="所属端" :options="sides" @update:model-value="form.parentId = null; form.routePath = ''" />
         <ProInput v-else :model-value="sides[form.side - 1].label" label="所属端" disabled />
         <ProInput v-model="form.sort" label="菜单排序" type="number" step="1" required />
       </template>
       <div class="system-switches">
-        <ElCheckbox v-if="!roles && form.kind !== 3" v-model="form.visible" :true-value="1" :false-value="0" :disabled="protectedNode(form)">导航显示</ElCheckbox>
-        <ElCheckbox v-model="form.enabled" :true-value="1" :false-value="0" :disabled="!roles && protectedNode(form)">启用</ElCheckbox>
+        <ElCheckbox v-if="!roles && form.kind !== 3" v-model="form.visible" :true-value="1" :false-value="0" :disabled="form.locked">导航显示</ElCheckbox>
+        <ElCheckbox v-model="form.enabled" :true-value="1" :false-value="0" :disabled="form.locked">启用</ElCheckbox>
       </div>
       <ProInput v-if="!roles" v-model="form.remark" class="menu-remark" label="菜单备注" type="textarea" placeholder="请输入菜单备注" />
+      <ElAlert v-if="converting" type="warning" show-icon :closable="false"
+        :title="'保存后将转为自定义菜单（' + codePrefix + menuCode + '），不再绑定原系统功能。请先解除相关角色授权。'" />
       <div class="admin-modal-actions">
         <ProButton type="submit" :loading="saving">保存</ProButton>
         <ProButton tone="secondary" :disabled="saving" @click="form = null">取消</ProButton>
@@ -122,7 +120,7 @@
 <script setup>
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElCheckbox, ElDescriptions, ElDescriptionsItem, ElIcon, ElInput, ElOption, ElRadio, ElRadioGroup, ElSelect, ElTag, ElTreeSelect } from 'element-plus'
+import { ElAlert, ElCheckbox, ElDescriptions, ElDescriptionsItem, ElIcon, ElOption, ElRadio, ElRadioGroup, ElSelect, ElTag, ElTreeSelect } from 'element-plus'
 import {
   ArrowDown, ArrowUp, Box, CirclePlus, Delete, Document, Edit, Expand, Fold, Folder, Goods,
   House, Key, List, Message, Operation, Plus, RefreshLeft, Search, Setting, Shop, Tickets, User, View, Wallet
@@ -231,16 +229,27 @@ function prefix(row) {
   return row.kind === 1 ? 'dir:' : (row.side === 1 ? 'member:' : '') + (row.kind === 2 ? 'page:' : 'custom:')
 }
 function customNode(row) {
-  return !row.id || row.kind === 1 || row.code?.startsWith(prefix(row))
+  return row.custom ?? (!row.id || row.code?.startsWith(prefix(row)))
 }
 function canRemove(row) {
   return canDelete.value && (roles ? !row.builtin : customNode(row) && !parentIds.value.has(row.id))
 }
 function protectedNode(row) {
-  return !customNode(row) && (row.side === 1 || ['user:read', 'session:revoke'].includes(row.code)
+  return !customNode(row) && (['member:UserHome', 'user:read', 'session:revoke'].includes(row.code)
     || /^(role|menu|user-role):/.test(row.code))
 }
 const codePrefix = computed(() => prefix(form.value))
+const converting = computed(() => {
+  const f = form.value
+  if (!f?.builtinMenu || f.locked) return false
+  const row = f.builtinMenu
+  return f.kind !== row.kind || f.side !== row.side || f.code.trim() !== row.code ||
+    (f.kind === 2 && f.routePath.trim() !== routePath(row))
+})
+const menuCode = computed(() => {
+  const code = form.value.code.trim()
+  return converting.value && code === form.value.builtinMenu.code ? code.replaceAll(':', '-') : code
+})
 const parents = computed(() => {
   const options = parentOptions(rows.value, form.value)
   return form.value.kind === 3 ? options : [{ label: '顶级目录', value: 'root' }, ...options]
@@ -267,8 +276,12 @@ async function refreshGrants() {
 function edit(row = {}) {
   formError.value = ''
   addingChild.value = !row.id && !!row.parentId
+  const custom = !roles && customNode(row)
+  const locked = !roles && protectedNode(row)
+  const code = custom && row.id ? row.code.slice(prefix(row).length) : row.code || ''
   form.value = { enabled: 1, visible: 1, side: 2, kind: 2, sort: 0, version: 0, ...row, name: menuName(row), routePath: routePath(row),
-    code: row.code || '', icon: row.icon || '', menuAlias: row.menuAlias || '', remark: row.remark || '' }
+    custom, locked, builtinMenu: !roles && !custom ? row : null,
+    code, icon: row.icon || '', menuAlias: row.menuAlias || '', remark: row.remark || '' }
 }
 async function save() {
   if (saving.value) return
@@ -285,24 +298,35 @@ async function save() {
     formError.value = '请选择按钮所属菜单'
     return
   }
-  if (!roles && kind === 2 && customNode(form.value) && !form.value.routePath?.trim()) {
+  const customPage = (form.value.custom || converting.value) && kind === 2
+  if (customPage && !form.value.routePath?.trim()) {
     formError.value = '请输入路由地址'
     return
   }
-  if (!roles && !id && !/^[a-zA-Z0-9_-]{1,64}$/.test(code.trim())) {
+  if (customPage && converting.value && form.value.routePath.trim() === routePath(form.value.builtinMenu)) {
+    formError.value = '原地址由系统页面使用，转为自定义菜单请填写新的路由地址'
+    return
+  }
+  if (roles && !/^[A-Z][A-Z0-9_]{1,47}$/.test(code.trim())) {
+    formError.value = '角色编码需以大写字母开头，限 2 至 48 位大写字母、数字或下划线'
+    return
+  }
+  if ((form.value.custom || converting.value) && !/^[a-zA-Z0-9_-]{1,64}$/.test(menuCode.value)) {
     formError.value = '编号请填写 1 至 64 位字母、数字、下划线或短横线'
     return
   }
   saving.value = true
   try {
-    if (!roles && id && (!enabled || (kind !== 3 && !visible))) {
+    if (converting.value) {
+      if (!await confirmAction('确认转为自定义菜单？保存后将解除原系统功能绑定，需重新授权。')) return
+    } else if (!roles && id && (!enabled || (kind !== 3 && !visible))) {
       if (!await confirmAction(enabled ? '隐藏后导航不再显示，已有访问权限仍保留。确认保存？' : '停用后该节点及子项的权限均会失效。确认保存？')) return
     }
     const original = rows.value.find(row => row.id === id)
     const savedName = original && name === menuName(original) ? original.name : name.trim()
     const { icon, menuAlias, remark } = form.value
-    const data = roles ? { code } : { parentId: parentId || null, side, sort: Number(sort), visible, kind, code: code.trim(), icon, menuAlias, remark }
-    if (!roles && kind === 2 && customNode(form.value)) data.routePath = form.value.routePath.trim()
+    const data = roles ? { code: code.trim() } : { parentId: parentId || null, side, sort: Number(sort), visible, kind, code: menuCode.value, icon, menuAlias, remark }
+    if (customPage) data.routePath = form.value.routePath.trim()
     await system(section + '/save', { id, name: savedName, enabled, version, ...data })
     notify(!roles && !id && kind === 2 ? '菜单已保存，请在角色管理中授权' : '已保存')
     form.value = null

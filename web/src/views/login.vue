@@ -20,7 +20,7 @@
             autocomplete="username" clearable />
           <ProInput v-model="form.password" prop="password" label="登录密码" type="password"
             placeholder="请输入密码" autocomplete="current-password" />
-          <Feedback :message="message || userStore.loginMessage" error />
+          <Feedback :message="message || userStore.loginMessage" error closable @close="clearMessage" />
           <ProButton type="submit" wide :loading="loading">{{ loading ? '登录中…' : '登录 SnapBuy →' }}</ProButton>
         </div>
         <div class="auth-switch">还没有账号？ <RouterLink to="/register">创建账号</RouterLink></div>
@@ -52,10 +52,15 @@ const rules = {
 const message = ref('')
 const loading = ref(false)
 
+function clearMessage() {
+  message.value = ''
+  userStore.loginMessage = ''
+}
+
 async function submitForm() {
   if (loading.value) return
   loading.value = true
-  message.value = ''
+  clearMessage()
   try {
     const result = await login({ ...form })
     userStore.setSession(result)

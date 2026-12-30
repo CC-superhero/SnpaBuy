@@ -21,14 +21,14 @@ public class SensitiveDataCipher {
 
     public SensitiveDataCipher(@Value("${snapbuy.data-key:}") String encodedKey) {
         if (encodedKey == null || encodedKey.isBlank())
-            throw new IllegalStateException("请设置 SNAPBUY_DATA_KEY（Base64 编码的 32 字节密钥）");
+            throw new IllegalStateException("请设置 snapbuy.data-key（Base64 编码的 32 字节密钥）");
         byte[] raw;
         try {
             raw = Base64.getDecoder().decode(encodedKey);
         } catch (IllegalArgumentException ex) {
-            throw new IllegalStateException("SNAPBUY_DATA_KEY 不是有效的 Base64 密钥", ex);
+            throw new IllegalStateException("snapbuy.data-key 不是有效的 Base64 密钥", ex);
         }
-        if (raw.length != 32) throw new IllegalStateException("SNAPBUY_DATA_KEY 必须是 32 字节密钥");
+        if (raw.length != 32) throw new IllegalStateException("snapbuy.data-key 必须是 32 字节密钥");
         key = new SecretKeySpec(raw, "AES");
     }
 
@@ -72,7 +72,7 @@ public class SensitiveDataCipher {
             cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(TAG_BITS, payload, 0, NONCE_BYTES));
             return cipher.doFinal(payload, NONCE_BYTES, payload.length - NONCE_BYTES);
         } catch (GeneralSecurityException | IllegalArgumentException ex) {
-            throw new IllegalStateException("无法解密敏感资料：请检查 SNAPBUY_DATA_KEY 是否与加密时一致", ex);
+            throw new IllegalStateException("无法解密敏感资料：请检查 snapbuy.data-key 是否与加密时一致", ex);
         }
     }
 }

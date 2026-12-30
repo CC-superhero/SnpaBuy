@@ -35,6 +35,7 @@ public class DataInitializer implements CommandLineRunner {
     @Override
     @org.springframework.transaction.annotation.Transactional
     public void run(String... args) {
+        if (adminPassword.isBlank()) throw new IllegalStateException("请在 YML 中填写 snapbuy.admin.password");
         if (users.selectCount(null) != 0 || configs.selectCount(null) != 0) return;
         UserAccount admin = new UserAccount();
         admin.setPhone(adminPhone);

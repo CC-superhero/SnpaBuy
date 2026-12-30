@@ -91,7 +91,9 @@ public class SystemServiceImpl implements SystemService {
     public SysRole saveRole(RoleEdit r) {
         var actor = lock();
         var row = r.id() == null ? new SysRole() : custom(r.id(), r.version());
-        if (row.id != null && !row.code.equals(r.code())) throw new BusinessException("角色编码不可更改");
+        String oldCode = row.code;
+        if (!r.code().equals(oldCode) && roles.exists(Wrappers.<SysRole>query().eq("code", r.code())))
+            throw new BusinessException("角色编码已存在");
         row.code = r.code();
         row.name = r.name().trim();
         boolean reactivated = !row.enabled && r.enabled();
@@ -101,7 +103,7 @@ public class SystemServiceImpl implements SystemService {
         if (row.id == null) roles.insert(row);
         else roles.updateById(row);
         audit.log(actor, row.id, AuditAction.ROLE, "保存角色：" + row.name);
-        if (r.id() != null) events.roleChanged(row.code, reactivated);
+        if (r.id() != null) events.roleChanged(oldCode, reactivated);
         return row;
     }
 
@@ -136,37 +138,38 @@ public class SystemServiceImpl implements SystemService {
         var actor = lock();
         var node = r.id() == null ? new SysMenu() : menus.findById(r.id()).orElseThrow(() -> new BusinessException("菜单不存在"));
         check(node.version == r.version());
-        if (node.id == null) {
-            node.kind = r.kind() == null ? 1 : r.kind();
-            node.side = r.side();
-            String code = r.code() == null ? "" : r.code().trim();
-            if (code.isEmpty() && node.kind == 1) code = IdWorker.getIdStr();
-            if (!code.matches("[a-zA-Z0-9_-]{1,64}")) throw new BusinessException("编号请填写 1 至 64 位字母、数字、下划线或短横线");
-            String prefix = node.kind == 1 ? "dir:" : (node.side == 1 ? "member:" : "") + (node.kind == 2 ? "page:" : "custom:");
-            node.code = prefix + code;
-            if (menus.exists(Wrappers.<SysMenu>query().eq("code", node.code))) throw new BusinessException("编号已存在");
-        } else if ((r.kind() != null && r.kind() != node.kind) || (r.code() != null && !node.code.equals(r.code()))) {
-            throw new BusinessException("菜单类型和编号不可修改");
-        }
-        if (node.side != r.side() || (node.id != null && node.kind == 3 && !Objects.equals(node.parentId, r.parentId())))
-            throw new BusinessException("不能改变所属端或按钮所属菜单");
-        if (node.kind == 2 && customNode(node)) {
-            if (node.id == null || r.routePath() != null) node.routeKey = checkedPath(node, r.routePath());
-        } else if (r.routePath() != null && !r.routePath().isBlank()) {
-            throw new BusinessException("仅自定义页面可以设置路由地址");
-        }
-        if (!customNode(node) && (!r.enabled() || (node.kind == 2 && !r.visible()) || r.parentId() != null && node.kind == 2)
-                && (node.side == 1 || PermissionCatalog.requiredAdmin(node.code)))
+        int oldSide = node.side;
+        int kind = r.kind() != null ? r.kind() : node.id == null ? 1 : node.kind;
+        String code = r.code() == null ? "" : r.code().trim();
+        boolean builtin = node.id != null && !customNode(node);
+        boolean moved = node.id != null && !Objects.equals(node.parentId, r.parentId());
+        boolean changedType = node.kind != kind || node.side != r.side();
+        boolean converting = builtin && (changedType || (r.code() != null && !node.code.equals(code))
+                || (r.routePath() != null && !r.routePath().isBlank()));
+        if (builtin && ("member:UserHome".equals(node.code) || PermissionCatalog.requiredAdmin(node.code))
+                && (converting || moved || !r.enabled() || (node.kind == 2 && !r.visible())))
             throw new BusinessException("内置必要菜单受保护");
-        var parentId = r.parentId();
-        if (node.kind == 3 && parentId == null) throw new BusinessException("请选择按钮所属菜单");
-        var seen = new HashSet<String>();
-        while (parentId != null) {
-            if (parentId.equals(node.id) || !seen.add(parentId)) throw new BusinessException("不能选择自身或下级菜单");
-            var p = menus.findById(parentId).orElseThrow(() -> new BusinessException("上级菜单不存在"));
-            if (p.kind == 3 || p.side != node.side) throw new BusinessException("上级必须是同端菜单，按钮不能添加子项");
-            parentId = p.parentId;
+        if (kind != 2 && r.routePath() != null && !r.routePath().isBlank())
+            throw new BusinessException("仅页面可以设置路由地址");
+        if (!builtin || converting) {
+            if (node.id != null && (converting || changedType || moved)) checkMenuMove(node, kind, r.side());
+            // 兼容旧表单提交的完整编号；类型和所属端决定新前缀。
+            if (node.id != null && (r.code() == null || code.equals(node.code)))
+                code = converting ? node.code.replace(':', '-') : node.code.substring(codePrefix(node).length());
+            if (node.id == null && code.isEmpty() && kind == 1) code = IdWorker.getIdStr();
+            if (!code.matches("[a-zA-Z0-9_-]{1,64}")) throw new BusinessException("编号请填写 1 至 64 位字母、数字、下划线或短横线");
+            node.kind = kind;
+            node.side = r.side();
+            node.code = codePrefix(node) + code;
+            if (menus.exists(Wrappers.<SysMenu>query().ne(node.id != null, "id", node.id).eq("code", node.code)))
+                throw new BusinessException("编号已存在");
+            node.routeKey = kind == 2 ? checkedPath(node, r.routePath() == null ? node.routeKey : r.routePath()) : null;
         }
+        if (node.kind == 3 && r.parentId() == null) throw new BusinessException("请选择按钮所属菜单");
+        boolean directoryOnly = checkParentPath(node, r.parentId());
+        // 内置页面在启用的纯目录间重新分组不改变其接口权限。
+        if (builtin && !converting && moved && (kind == 3 || !directoryOnly || !checkParentPath(node, node.parentId)))
+            checkMenuMove(node, kind, r.side());
         node.name = r.name().trim();
         if (r.menuAlias() != null) node.menuAlias = r.menuAlias().trim();
         if (r.remark() != null) node.remark = r.remark().trim();
@@ -179,13 +182,47 @@ public class SystemServiceImpl implements SystemService {
         if (node.id == null) menus.insert(node);
         else menus.updateById(node);
         audit.log(actor, node.id, AuditAction.MENU, "保存菜单：" + node.name);
-        if (r.id() != null) events.menuChanged(node.side);
+        if (r.id() != null) events.menuChanged(Math.min(oldSide, node.side));
         return node;
     }
 
+    private boolean checkParentPath(SysMenu node, String parentId) {
+        var seen = new HashSet<String>();
+        boolean directoryOnly = true;
+        while (parentId != null) {
+            if (parentId.equals(node.id) || !seen.add(parentId)) throw new BusinessException("不能选择自身或下级菜单");
+            var p = menus.findById(parentId).orElseThrow(() -> new BusinessException("上级菜单不存在"));
+            if (p.kind == 3 || p.side != node.side) throw new BusinessException("上级必须是同端菜单，按钮不能添加子项");
+            if (p.kind != 1 || !p.enabled) directoryOnly = false;
+            parentId = p.parentId;
+        }
+        return directoryOnly;
+    }
+
+    private void checkMenuMove(SysMenu node, int kind, int side) {
+        var children = new HashMap<String, List<String>>();
+        for (var row : menus.selectList(Wrappers.<SysMenu>query().select("id", "parent_id")))
+            children.computeIfAbsent(row.parentId, key -> new ArrayList<>()).add(row.id);
+        if (children.containsKey(node.id) && (kind == 3 || node.side != side))
+            throw new BusinessException("请先移出子项，再修改所属端或改为按钮");
+        // 目录可能没有直接授权，但移动后会改变下级的授权路径。
+        var affected = new ArrayList<String>();
+        affected.add(node.id);
+        for (int i = 0; i < affected.size(); i++) {
+            var next = children.remove(affected.get(i));
+            if (next != null) affected.addAll(next);
+        }
+        if (grants.exists(Wrappers.<RoleMenu>query().in("menu_id", affected)))
+            throw new BusinessException("请先在角色管理中解除该菜单及子项的授权，再修改菜单结构或转为自定义菜单");
+    }
+
+    private static String codePrefix(SysMenu node) {
+        if (node.kind == 1) return "dir:";
+        return (node.side == 1 ? "member:" : "") + (node.kind == 2 ? "page:" : "custom:");
+    }
+
     private static boolean customNode(SysMenu node) {
-        if (PermissionCatalog.LOG_DIRECTORY.equals(node.code)) return false;
-        return node.kind == 1 || node.code.startsWith((node.side == 1 ? "member:" : "") + (node.kind == 2 ? "page:" : "custom:"));
+        return node.code.startsWith(codePrefix(node));
     }
 
     private String checkedPath(SysMenu node, String input) {

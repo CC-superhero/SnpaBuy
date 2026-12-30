@@ -880,6 +880,19 @@ class PurchaseFlowTests {
     }
 
     @Test
+    void liveProductCannotBeDeletedUntilTakenOffline() {
+        authenticate(register("13941234124", "SNAPADMIN").getInviterId());
+        String id = product("开抢中商品", 100, 2).getId();
+        assertThatThrownBy(() -> catalog.deleteProduct(id)).isInstanceOf(BusinessException.class)
+                .hasMessageContaining("正在开抢的商品不可删除");
+        assertThat(catalog.get(id).saleStatus()).isEqualTo(SaleState.ON_SALE);
+
+        catalog.setProductOnline(id, false);
+        catalog.deleteProduct(id);
+        assertThat(products.findById(id)).isEmpty();
+    }
+
+    @Test
     void onlyScheduledProductsCanBeEdited() {
         UserAccount buyer = register("13941234123", "SNAPADMIN");
         authenticate(buyer.getInviterId());

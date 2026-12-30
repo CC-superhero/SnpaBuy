@@ -1,4 +1,6 @@
 snapbuy:
   environment: test
+  redis:
+    prefix: snapbuy-test
   sms:
     mode: local

@@ -118,6 +118,7 @@ public class ProductServiceImpl implements ProductService {
         Product p = products.lockById(id).orElseThrow(() -> new BusinessException("商品不存在"));
         if (inventory.countByProductId(id) > 0) throw new BusinessException("商品已有仓库记录，不能删除，请下架处理");
         if (payments.hasPending(OrderKind.FLASH_SALE, id)) throw new BusinessException("商品有待支付订单，暂不能删除");
+        if (saleStatus(p) == SaleState.ON_SALE) throw new BusinessException("正在开抢的商品不可删除，请先下架");
         products.retire(id, actor.getId());
         logs.log(actor, id, AuditAction.DELETE_PRODUCT, p.getName() + "，已删除商品计划");
     }

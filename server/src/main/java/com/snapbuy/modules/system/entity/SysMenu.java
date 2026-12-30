@@ -12,7 +12,7 @@ public class SysMenu extends AuditedEntity {
     public int kind;
     public String code;
     public String name;
-    public String routeKey;
+    @TableField(updateStrategy = FieldStrategy.ALWAYS) public String routeKey;
     public String menuAlias;
     public String remark;
     public String icon;

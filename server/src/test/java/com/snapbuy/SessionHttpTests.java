@@ -121,6 +121,107 @@ class SessionHttpTests {
     }
 
     @Test
+    void customEditsKeepGrantsAndRejectConflictingMoves() throws Exception {
+        String admin = post("auth/login",Map.of("phone","13800000000","password","SnapBuy@123"),null).get("token").asText();
+        String roles = "admin/system/roles/", save = "admin/system/menus/save";
+        var role = post(roles+"save",Map.of("code","EDIT_A","name","测试","enabled",1),admin);
+        var row = new java.util.HashMap<String,Object>(Map.of("kind",2,"code","edittest","side",2,
+                "name","测试页","routePath","/admin/edittest","visible",1,"enabled",1));
+        var page = post(save,row,admin);
+        String id = page.get("id").asText(), roleId = role.get("id").asText();
+        post(roles+"grant",Map.of("id",roleId,"ids",List.of(id),"version","1","reason","编辑测试",
+                "userAccess",0,"adminAccess",1),admin);
+        var edited = post(roles+"save",Map.of("id",roleId,"code","EDIT_B","name","新名称","enabled",1,"version",2),admin);
+        assertThat(edited.path("code").asText()).isEqualTo("EDIT_B");
+        assertThat(post(roles+"save",Map.of("id",roleId,"code","ADMIN","name","重复","enabled",1,"version",3),admin)
+                .asInt()).isEqualTo(400);
+        row.put("id",id);
+        row.put("version",1);
+        row.put("code","renamed");
+        assertThat(post(save,row,admin).path("code").asText()).isEqualTo("page:renamed");
+        assertThat(post(save,row,admin).asInt()).isEqualTo(409);
+        assertThat(post(save,Map.of("kind",2,"code","renamed","side",2,"name","重复编号",
+                "routePath","/admin/another","visible",1,"enabled",1),admin).asInt()).isEqualTo(400);
+        assertThat(post(roles+"grants",Map.of("id",roleId),admin).at("/ids/0").asText()).isEqualTo(id);
+        row.put("version",2);
+        row.put("kind",1);
+        row.remove("routePath");
+        assertThat(post(save,row,admin).asInt()).isEqualTo(400);
+        post(roles+"grant",Map.of("id",roleId,"ids",List.of(),"version","3","reason","解除测试授权"),admin);
+        row.put("side",1);
+        assertThat(post(save,row,admin).path("code").asText()).isEqualTo("dir:renamed");
+        assertThat(jdbc.queryForObject("select route_key from sys_menu where id=?",String.class,id)).isNull();
+        var child = post(save,Map.of("kind",3,"parentId",id,"name","子项","code","childedit","side",1,"visible",0,"enabled",1),admin);
+        row.put("version",3);
+        row.put("side",2);
+        assertThat(post(save,row,admin).asInt()).isEqualTo(400);
+        String parent = jdbc.queryForObject("select id from sys_menu where code='member:Order'",String.class);
+        assertThat(post(save,Map.of("id",child.get("id"),"version",1,"parentId",parent,"kind",3,"name","移动",
+                "side",1,"code","moved","visible",0,"enabled",1),admin).path("code").asText()).isEqualTo("member:custom:moved");
+        row.put("id",parent);
+        row.put("version",jdbc.queryForObject("select version from sys_menu where id=?",Integer.class,parent));
+        assertThat(post(save,row,admin).asInt()).isEqualTo(400);
+        post("auth/logout",Map.of(),admin);
+    }
+
+    @Test
+    void builtinConversionRequiresReleasedGrantsAndAFreeRoute() throws Exception {
+        String admin = post("auth/login",Map.of("phone","13800000000","password","SnapBuy@123"),null).get("token").asText();
+        String roles = "admin/system/roles/", save = "admin/system/menus/save";
+        String id = "1800000000000000201";
+        jdbc.update("insert into sys_menu(id,side,kind,code,name,route_key,sort,visible,enabled,version) " +
+                "values(?,2,2,'sample:read','示例','Sample',1,true,true,0)",id);
+        String role = post(roles+"save",Map.of("code","MENU_SAMPLE","name","示例角色","enabled",1),admin).get("id").asText();
+        post(roles+"grant",Map.of("id",role,"ids",List.of(id),"version","1","reason","测试绑定",
+                "userAccess",0,"adminAccess",1),admin);
+        var data = new java.util.HashMap<String,Object>(Map.of("id",id,"side",2,"kind",2,"code","sample:read",
+                "name","新名称","sort",12,"visible",1,"enabled",1,"version",0));
+        var renamed = post(save,data,admin);
+        assertThat(renamed.path("routeKey").asText()).isEqualTo("Sample");
+        assertThat(renamed.path("code").asText()).isEqualTo("sample:read");
+        data.put("version",1);
+        data.put("parentId",jdbc.queryForObject("select id from sys_menu where code='product:read'",String.class));
+        assertThat(post(save,data,admin).asInt()).isEqualTo(400);
+        data.remove("parentId");
+        data.put("kind",1);
+        assertThat(post(save,data,admin).asInt()).isEqualTo(400);
+        data.put("kind",2);
+        data.put("routePath","/admin/sample");
+        assertThat(post(save,data,admin).asInt()).isEqualTo(400);
+        assertThat(post(roles+"grants",Map.of("id",role),admin).at("/ids/0").asText()).isEqualTo(id);
+        post(roles+"grant",Map.of("id",role,"ids",List.of(),"version","2","reason","解除绑定"),admin);
+        data.put("routePath","/admin/products");
+        assertThat(post(save,data,admin).asInt()).isEqualTo(400);
+        data.put("routePath","/admin/sample");
+        var page = post(save,data,admin);
+        assertThat(page.path("routeKey").asText()).isEqualTo("/admin/sample");
+        assertThat(page.path("code").asText()).isEqualTo("page:sample-read");
+
+        String button = "1800000000000000202";
+        jdbc.update("insert into sys_menu(id,parent_id,side,kind,code,name,sort,visible,enabled,version) " +
+                "values(?,?,2,3,'sample:write','操作',1,false,true,0)",button,id);
+        data.put("id",button);
+        data.put("version",0);
+        data.put("kind",1);
+        data.put("side",1);
+        data.put("code","reports");
+        data.remove("routePath");
+        var directory = post(save,data,admin);
+        assertThat(directory.path("code").asText()).isEqualTo("dir:reports");
+        assertThat(directory.path("side").asInt()).isEqualTo(1);
+        assertThat(directory.path("kind").asInt()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select parent_id from sys_menu where id=?",String.class,button)).isNull();
+        for (String code : List.of("menu:read","member:UserHome")) {
+            var required = jdbc.queryForMap("select id,version from sys_menu where code=?",code);
+            data.put("id",required.get("id"));
+            data.put("version",required.get("version"));
+            data.put("code","blocked");
+            assertThat(post(save,data,admin).asInt()).isEqualTo(400);
+        }
+        post("auth/logout",Map.of(),admin);
+    }
+
+    @Test
     void configuredPagesRequireGrantsAndFollowRouteEdits() throws Exception {
         String admin = post("auth/login", Map.of("phone","13800000000","password","SnapBuy@123"),null).get("token").asText();
         String base = "admin/system/", save = base+"menus/save";
